@@ -1,0 +1,230 @@
+"use client";
+
+import { useState } from "react";
+import NextLink from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  AppBar,
+  Badge,
+  Box,
+  Button,
+  CircularProgress,
+  Divider,
+  Drawer,
+  IconButton,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Tab,
+  Tabs,
+  Toolbar,
+  Typography,
+} from "@mui/material";
+import MenuIcon from "@mui/icons-material/Menu";
+import SearchIcon from "@mui/icons-material/ManageSearch";
+import PeopleIcon from "@mui/icons-material/PeopleAlt";
+import SendIcon from "@mui/icons-material/SendOutlined";
+import ActivityIcon from "@mui/icons-material/Timeline";
+import SettingsIcon from "@mui/icons-material/SettingsOutlined";
+import LogoutIcon from "@mui/icons-material/Logout";
+import { AuthScreen } from "@/components/AuthScreen";
+import { useAppContext } from "./AppContext";
+import styles from "./AppShell.module.css";
+
+const NAV_ITEMS = [
+  { label: "Discover", value: "/", icon: <SearchIcon fontSize="small" /> },
+  {
+    label: "HR Emails",
+    value: "/leads",
+    icon: <PeopleIcon fontSize="small" />,
+  },
+  {
+    label: "Outreach",
+    value: "/outreach",
+    icon: <SendIcon fontSize="small" />,
+  },
+  {
+    label: "Activity",
+    value: "/activity",
+    icon: <ActivityIcon fontSize="small" />,
+  },
+  {
+    label: "Settings",
+    value: "/settings",
+    icon: <SettingsIcon fontSize="small" />,
+  },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { user, setUser, checking, outreachStatus, signOut } = useAppContext();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const queueCount = outreachStatus
+    ? (outreachStatus.pending ?? 0) + (outreachStatus.locked ?? 0)
+    : 0;
+
+  if (checking) {
+    return (
+      <div className={styles.loadingCenter}>
+        <CircularProgress size={28} />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen onSuccess={setUser} />;
+  }
+
+  const activeTab =
+    NAV_ITEMS.find((n) =>
+      n.value !== "/" ? pathname.startsWith(n.value) : pathname === "/",
+    )?.value ?? "/";
+
+  function handleTabChange(_: React.SyntheticEvent, next: string) {
+    router.push(next);
+  }
+
+  function handleDrawerNav(path: string) {
+    setDrawerOpen(false);
+    router.push(path);
+  }
+
+  return (
+    <div className={styles.shell}>
+      <AppBar position="sticky" elevation={0} className={styles.appBar}>
+        <Toolbar className={styles.toolbar}>
+          <div className={styles.navLeft}>
+            <NextLink href="/" style={{ textDecoration: "none" }}>
+              <span className={styles.brand}>TJob</span>
+            </NextLink>
+
+            <div className={styles.desktopTabs}>
+              <Tabs
+                value={activeTab}
+                onChange={handleTabChange}
+                textColor="primary"
+                indicatorColor="primary"
+              >
+                {NAV_ITEMS.map((item) => (
+                  <Tab
+                    key={item.value}
+                    value={item.value}
+                    label={
+                      item.value === "/activity" && queueCount > 0 ? (
+                        <Badge
+                          badgeContent={queueCount}
+                          color="warning"
+                          max={99}
+                        >
+                          {item.label}
+                        </Badge>
+                      ) : (
+                        item.label
+                      )
+                    }
+                    sx={{
+                      minHeight: 56,
+                      textTransform: "none",
+                      fontWeight: 500,
+                    }}
+                  />
+                ))}
+              </Tabs>
+            </div>
+          </div>
+
+          <div className={styles.navRight}>
+            <Typography className={styles.userEmail}>{user.email}</Typography>
+            <Button
+              size="small"
+              color="inherit"
+              sx={{ textTransform: "none", fontSize: "0.8rem" }}
+              onClick={signOut}
+            >
+              Sign out
+            </Button>
+
+            <IconButton
+              className={styles.mobileMenuBtn}
+              edge="end"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="open navigation"
+            >
+              <MenuIcon />
+            </IconButton>
+          </div>
+        </Toolbar>
+      </AppBar>
+
+      <Drawer
+        anchor="right"
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+      >
+        <Box sx={{ width: 260, pt: 1 }}>
+          <Typography
+            variant="subtitle2"
+            sx={{ px: 2, py: 1, fontWeight: 700, letterSpacing: "-0.01em" }}
+          >
+            TJob
+          </Typography>
+          <Divider />
+          <List dense>
+            {NAV_ITEMS.map((item) => (
+              <ListItem key={item.value} disablePadding>
+                <ListItemButton
+                  selected={
+                    item.value !== "/"
+                      ? pathname.startsWith(item.value)
+                      : pathname === "/"
+                  }
+                  onClick={() => handleDrawerNav(item.value)}
+                  className={styles.drawerItem}
+                >
+                  <ListItemIcon sx={{ minWidth: 36 }}>
+                    {item.value === "/activity" && queueCount > 0 ? (
+                      <Badge badgeContent={queueCount} color="warning" max={99}>
+                        {item.icon}
+                      </Badge>
+                    ) : (
+                      item.icon
+                    )}
+                  </ListItemIcon>
+                  <ListItemText primary={item.label} />
+                </ListItemButton>
+              </ListItem>
+            ))}
+          </List>
+          <Divider />
+          <List dense>
+            <ListItem disablePadding>
+              <ListItemButton
+                onClick={() => {
+                  setDrawerOpen(false);
+                  signOut();
+                }}
+              >
+                <ListItemIcon sx={{ minWidth: 36 }}>
+                  <LogoutIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText primary="Sign out" />
+              </ListItemButton>
+            </ListItem>
+          </List>
+          <Typography
+            variant="caption"
+            sx={{ display: "block", px: 2, py: 1, color: "text.secondary" }}
+          >
+            {user.email}
+          </Typography>
+        </Box>
+      </Drawer>
+
+      <main className={styles.main}>{children}</main>
+    </div>
+  );
+}

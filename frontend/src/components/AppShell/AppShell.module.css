@@ -1,0 +1,103 @@
+/* ───────── App Shell ───────── */
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--mui-palette-background-default, #f4f6f8);
+}
+
+.appBar {
+  background: #fff !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: inherit !important;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px !important;
+  min-height: 56px !important;
+}
+
+.navLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: #111827;
+  margin-right: 8px;
+}
+
+.navRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.userEmail {
+  font-size: 0.75rem;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+
+.desktopTabs {
+  display: flex;
+}
+
+.mobileMenuBtn {
+  display: none !important;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.loadingCenter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.drawerItem {
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  .desktopTabs {
+    display: none;
+  }
+
+  .mobileMenuBtn {
+    display: flex !important;
+  }
+
+  .userEmail {
+    display: none;
+  }
+
+  .toolbar {
+    padding: 0 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand {
+    font-size: 0.95rem;
+  }
+}
