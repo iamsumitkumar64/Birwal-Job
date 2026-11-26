@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+exports/*.xlsx
+assets/resumes/*.pdf
+!assets/resumes/.gitkeep
+
+assets/resumes

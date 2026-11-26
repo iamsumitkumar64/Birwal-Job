@@ -1,0 +1,60 @@
+name: job-mail-sender
+
+services:
+  backend:
+    image: job-mail-sender-backend:latest
+    container_name: job-mail-sender-backend
+    build:
+      context: ./
+      dockerfile: Dockerfile
+      target: development
+    restart: always
+    tty: true
+    stdin_open: true
+    env_file: .env
+    ports:
+      - '${FORWARD_BACKEND_PORT:-8005}:8000'
+    volumes:
+      - .:/app
+    depends_on:
+      - database
+    networks:
+      - job-mail-sender-network
+
+  database:
+    image: postgres:17-alpine
+    container_name: job-mail-sender-database
+    restart: always
+    ports:
+      - '${FORWARD_DB_PORT:-5435}:5432'
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres123}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_DB: ${DB_NAME:-job_mail_sender}
+    volumes:
+      - job_mail_sender_pgdata:/var/lib/postgresql/data
+    networks:
+      - job-mail-sender-network
+
+  pgAdmin:
+    image: dpage/pgadmin4
+    container_name: job-mail-sender-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@gmail.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+    volumes:
+      - job_mail_sender_pgadmin:/var/lib/pgadmin
+    restart: always
+    ports:
+      - '${PGADMIN_FORWARD_PORT:-8085}:80'
+    networks:
+      - job-mail-sender-network
+
+volumes:
+  job_mail_sender_pgdata: {}
+  job_mail_sender_pgadmin: {}
+
+networks:
+  job-mail-sender-network:
+    name: job-mail-sender-network
+    driver: bridge

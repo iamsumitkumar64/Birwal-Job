@@ -1,0 +1,13 @@
+.idea
+.vscode
+__pycache__
+.pytest_cache
+*.pyc
+*.pyo
+.cache
+.DS_Store
+.venv
+.env
+.git
+exports/*.xlsx
+
