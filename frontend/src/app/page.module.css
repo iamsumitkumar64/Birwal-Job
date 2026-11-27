@@ -1,0 +1,84 @@
+.shell {
+  min-height: 100vh;
+  background-color: #fafafa;
+  color: #0a0a0a;
+}
+
+.loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #fafafa;
+}
+
+.appBar {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e5e5e5;
+  color: #0a0a0a;
+}
+
+.toolbar {
+  max-width: 1152px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+}
+
+.navLeft {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.brand {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.navRight {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.main {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+@media (max-width: 900px) {
+  .navLeft {
+    gap: 16px;
+  }
+
+  .main {
+    padding: 24px 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .navLeft {
+    gap: 10px;
+  }
+
+  .navRight {
+    gap: 8px;
+  }
+
+  .main {
+    padding: 16px 12px;
+  }
+}
