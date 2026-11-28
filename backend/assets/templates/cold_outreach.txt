@@ -1,0 +1,24 @@
+Dear {{ hr_name }},
+
+I hope this email finds you well.
+
+I noticed that {{ company_name }} is actively expanding its engineering team for the {{ role_title }} role in {{ city }}. Having worked extensively with modern full-stack architectures, I am eager to contribute to your engineering goals.
+
+A quick summary of what I bring to {{ company_name }}:
+- Backend & Microservices: High-throughput REST & GraphQL APIs in Node.js (Express/NestJS) and Python (FastAPI), with PostgreSQL/MongoDB optimization and message queues.
+- Frontend Engineering: Responsive, high-performance web applications with React.js, Next.js, and TypeScript.
+- System Quality: Clean Architecture, vertical-slice patterns, robust test coverage, and automated CI/CD pipelines.
+
+I have attached my updated resume for your review.{% if sender_portfolio or sender_github or sender_linkedin %} You can also explore my technical background at the links below:
+{% if sender_portfolio %}Portfolio: {{ sender_portfolio }}
+{% endif %}{% if sender_github %}GitHub: {{ sender_github }}
+{% endif %}{% if sender_linkedin %}LinkedIn: {{ sender_linkedin }}
+{% endif %}{% endif %}
+I would welcome the opportunity to discuss how my skill set aligns with your team's upcoming milestones. Are you available for a brief 10-minute introductory call this week?
+
+Thank you for your time and consideration.
+
+Warm regards,
+{{ sender_name }}
+Full Stack Developer (Node.js / MERN / Python)
+{% if sender_phone %}Phone: {{ sender_phone }}{% endif %}
