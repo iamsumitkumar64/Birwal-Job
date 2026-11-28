@@ -1,0 +1,265 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Alert, Button, CircularProgress, Divider, Paper,
+  TextField, Typography,
+} from '@mui/material';
+import PreviewIcon from '@mui/icons-material/PreviewOutlined';
+import SendIcon from '@mui/icons-material/Send';
+import SaveIcon from '@mui/icons-material/Save';
+import { api, EmailTemplate } from '@/lib/api';
+import { useAppContext } from '@/components/AppShell';
+import { useSnackbar } from 'notistack';
+import styles from './OutreachView.module.css';
+
+export function OutreachView() {
+  const { user } = useAppContext();
+  const { enqueueSnackbar } = useSnackbar();
+  const router = useRouter();
+
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [templateId, setTemplateId] = useState<string | null>(null);
+
+  const [dailyLimit, setDailyLimit] = useState(String(user?.daily_limit ?? 100));
+  const [minDelay, setMinDelay] = useState(String(user?.min_delay_seconds ?? 35));
+  const [maxDelay, setMaxDelay] = useState(String(user?.max_delay_seconds ?? 75));
+
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+
+  const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const dailyNum = parseInt(dailyLimit, 10);
+  const minNum = parseInt(minDelay, 10);
+  const maxNum = parseInt(maxDelay, 10);
+
+  const subjectError = subject.trim() === '' ? 'Subject is required' : '';
+  const bodyError = body.trim() === '' ? 'Email body is required' : '';
+  const dailyLimitError = isNaN(dailyNum) || dailyNum < 1 || dailyNum > 500 ? 'Must be 1–500' : '';
+  const minDelayError = isNaN(minNum) || minNum < 10 ? 'Min 10 seconds' : '';
+  const maxDelayError = isNaN(maxNum) || maxNum <= minNum ? `Must be > ${minDelay}s` : '';
+  const hasErrors = Boolean(subjectError || bodyError || dailyLimitError || minDelayError || maxDelayError);
+
+  useEffect(() => {
+    setLoading(true);
+    api.listTemplates()
+      .then(res => {
+        const tpl: EmailTemplate | undefined = res.templates.find(t => t.is_default) ?? res.templates[0];
+        if (tpl) {
+          setSubject(tpl.subject_template);
+          setBody(tpl.body_html);
+          setTemplateId(tpl.id);
+        }
+      })
+      .catch(err => setLoadError(err instanceof Error ? err.message : 'Failed to load template'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handlePreview() {
+    setPreviewing(true);
+    try {
+      const res = await api.previewEmail({
+        custom_subject: subject,
+        custom_body_html: body,
+        company_name: 'Acme Corp',
+        role_title: user?.discovery_roles?.split(',')[0]?.trim() ?? 'Software Engineer',
+        city: user?.discovery_cities?.split(',')[0]?.trim() ?? 'Bangalore',
+      });
+      setPreviewHtml(res.body_html);
+    } catch (err) {
+      enqueueSnackbar(err instanceof Error ? err.message : 'Preview failed', { variant: 'error' });
+    } finally {
+      setPreviewing(false);
+    }
+  }
+
+  async function handleSave() {
+    if (hasErrors) return;
+    setSaving(true);
+    try {
+      if (templateId) {
+        await api.updateTemplate(templateId, { subject_template: subject, body_html: body, is_default: true });
+      } else {
+        const tpl = await api.createTemplate({ name: 'Default', subject_template: subject, body_html: body, is_default: true });
+        setTemplateId(tpl.id);
+      }
+      enqueueSnackbar('Template saved.', { variant: 'success' });
+    } catch (err) {
+      enqueueSnackbar(err instanceof Error ? err.message : 'Save failed', { variant: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSend() {
+    if (hasErrors) return;
+    setSending(true);
+    try {
+      if (templateId) {
+        await api.updateTemplate(templateId, { subject_template: subject, body_html: body, is_default: true });
+      } else {
+        const tpl = await api.createTemplate({ name: 'Default', subject_template: subject, body_html: body, is_default: true });
+        setTemplateId(tpl.id);
+      }
+      await api.sendOutreach({
+        custom_subject: subject,
+        custom_body_html: body,
+        daily_limit: dailyNum,
+        min_delay_seconds: minNum,
+        max_delay_seconds: maxNum,
+      });
+      enqueueSnackbar('Outreach started! Emails will be sent gradually.', { variant: 'success' });
+      router.push('/activity');
+    } catch (err) {
+      enqueueSnackbar(err instanceof Error ? err.message : 'Failed to start outreach', { variant: 'error' });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className={styles.loadingCenter}>
+        <CircularProgress size={28} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.root}>
+      {loadError && <Alert severity="error">{loadError}</Alert>}
+
+      <div className={styles.columns}>
+        <div className={styles.composer}>
+          <Paper elevation={0} className={styles.card}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>Email Template</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
+              Use <code>{'{{company_name}}'}</code>, <code>{'{{role_title}}'}</code>, <code>{'{{city}}'}</code>, <code>{'{{full_name}}'}</code> as placeholders.
+            </Typography>
+
+            <TextField
+              label="Subject line"
+              fullWidth
+              size="small"
+              value={subject}
+              onChange={e => setSubject(e.target.value)}
+              error={Boolean(subjectError) && subject !== ''}
+              helperText={subjectError || ' '}
+              sx={{ mb: 2 }}
+            />
+            <TextField
+              label="Email body (HTML or plain text)"
+              fullWidth
+              multiline
+              rows={14}
+              size="small"
+              value={body}
+              onChange={e => setBody(e.target.value)}
+              error={Boolean(bodyError) && body !== ''}
+              helperText={bodyError || ' '}
+              slotProps={{ htmlInput: { style: { fontFamily: 'monospace', fontSize: '0.8rem' } } }}
+            />
+
+            <div className={styles.composerActions}>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={previewing ? <CircularProgress size={14} color="inherit" /> : <PreviewIcon />}
+                onClick={handlePreview}
+                disabled={previewing || Boolean(subjectError) || Boolean(bodyError)}
+              >
+                {previewing ? 'Generating…' : 'Preview Email'}
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
+                onClick={handleSave}
+                disabled={saving || hasErrors}
+              >
+                {saving ? 'Saving…' : 'Save Template'}
+              </Button>
+            </div>
+          </Paper>
+
+          <Paper elevation={0} className={styles.card}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>Sending Config</Typography>
+            <div className={styles.configGrid}>
+              <TextField
+                label="Daily limit"
+                size="small"
+                type="number"
+                value={dailyLimit}
+                onChange={e => setDailyLimit(e.target.value)}
+                error={Boolean(dailyLimitError)}
+                helperText={dailyLimitError || 'Max emails per day'}
+                slotProps={{ htmlInput: { min: 1, max: 500 } }}
+              />
+              <TextField
+                label="Min delay (s)"
+                size="small"
+                type="number"
+                value={minDelay}
+                onChange={e => setMinDelay(e.target.value)}
+                error={Boolean(minDelayError)}
+                helperText={minDelayError || 'Min seconds between sends'}
+                slotProps={{ htmlInput: { min: 10 } }}
+              />
+              <TextField
+                label="Max delay (s)"
+                size="small"
+                type="number"
+                value={maxDelay}
+                onChange={e => setMaxDelay(e.target.value)}
+                error={Boolean(maxDelayError)}
+                helperText={maxDelayError || 'Max seconds between sends'}
+              />
+            </div>
+
+            <Divider sx={{ my: 2 }} />
+
+            <Button
+              variant="contained"
+              fullWidth
+              size="large"
+              startIcon={sending ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
+              onClick={handleSend}
+              disabled={sending || hasErrors}
+            >
+              {sending ? 'Starting…' : 'Start Sending Emails'}
+            </Button>
+          </Paper>
+        </div>
+
+        <div className={styles.preview}>
+          <Paper elevation={0} className={styles.card} sx={{ height: '100%' }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>Email Preview</Typography>
+            {previewHtml ? (
+              <div className={styles.previewFrame}>
+                <iframe
+                  srcDoc={previewHtml}
+                  title="Email Preview"
+                  sandbox="allow-same-origin"
+                  style={{ width: '100%', height: '100%', border: 'none', borderRadius: 6 }}
+                />
+              </div>
+            ) : (
+              <div className={styles.previewEmpty}>
+                <PreviewIcon sx={{ fontSize: 48, color: '#d1d5db', mb: 1 }} />
+                <Typography color="text.secondary" variant="body2">
+                  Click <strong>Preview Email</strong> to see how your email will look.
+                </Typography>
+              </div>
+            )}
+          </Paper>
+        </div>
+      </div>
+    </div>
+  );
+}
