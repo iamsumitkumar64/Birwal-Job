@@ -1,0 +1,478 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert, Button, Chip, CircularProgress, Dialog, DialogActions,
+  DialogContent, DialogContentText, DialogTitle, Divider, IconButton,
+  InputAdornment, MenuItem, Paper, Select, Skeleton, Tab, Table,
+  TableBody, TableCell, TableContainer, TableHead, TablePagination,
+  TableRow, TableSortLabel, Tabs, TextField, Tooltip, Typography,
+} from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import ClearIcon from '@mui/icons-material/Clear';
+import BlockIcon from '@mui/icons-material/Block';
+import DownloadIcon from '@mui/icons-material/Download';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import InfiniteScroll from 'react-infinite-scroll-component';
+import { api, getToken, Lead } from '@/lib/api';
+import { useAppContext } from '@/components/AppShell';
+import { useSnackbar } from 'notistack';
+import styles from './LeadsView.module.css';
+
+type SortKey = 'company_name' | 'city' | 'email' | 'verification_status' | 'mail_status' | 'mail_sent_at';
+type SortDir = 'asc' | 'desc';
+
+const MAIL_STATUS_TABS = [
+  { label: 'All', value: 'ALL' },
+  { label: 'Ready', value: 'pending_inbox' },
+  { label: 'Queued', value: 'pending' },
+  { label: 'Sent', value: 'sent' },
+  { label: 'Bounced', value: 'bounced' },
+  { label: 'Failed', value: 'failed' },
+  { label: 'Blocked', value: 'suppressed' },
+];
+
+const VERIFY_OPTIONS = [
+  { label: 'All Checks', value: 'ALL' },
+  { label: 'Valid', value: 'valid' },
+  { label: 'Catch-all', value: 'catch_all' },
+  { label: 'Unknown', value: 'unknown' },
+  { label: 'Invalid', value: 'invalid' },
+  { label: 'Unverified', value: 'unverified' },
+];
+
+function statusChip(status: string) {
+  const map: Record<string, { label: string; color: 'default' | 'success' | 'warning' | 'error' | 'info' | 'primary' }> = {
+    pending_inbox: { label: 'Ready', color: 'info' },
+    pending: { label: 'Queued', color: 'warning' },
+    in_progress: { label: 'Sending…', color: 'warning' },
+    sent: { label: 'Sent', color: 'success' },
+    bounced: { label: 'Bounced', color: 'error' },
+    failed: { label: 'Failed', color: 'error' },
+    suppressed: { label: 'Blocked', color: 'default' },
+    cancelled: { label: 'Cancelled', color: 'default' },
+  };
+  const cfg = map[status] ?? { label: status, color: 'default' };
+  return <Chip size="small" label={cfg.label} color={cfg.color} variant="outlined" />;
+}
+
+function verifyChip(v: string) {
+  const map: Record<string, { label: string; color: 'default' | 'success' | 'warning' | 'error' | 'info' }> = {
+    valid: { label: 'Valid ✓', color: 'success' },
+    catch_all: { label: 'Catch-all', color: 'warning' },
+    unknown: { label: 'Unknown', color: 'default' },
+    invalid: { label: 'Invalid', color: 'error' },
+    unverified: { label: 'Unverified', color: 'info' },
+  };
+  const cfg = map[v] ?? { label: v, color: 'default' };
+  return <Chip size="small" label={cfg.label} color={cfg.color} variant="filled" />;
+}
+
+export function LeadsView() {
+  const { subscribeEvents } = useAppContext();
+  const { enqueueSnackbar } = useSnackbar();
+
+  const [q, setQ] = useState('');
+  const [city, setCity] = useState('');
+  const [verifyFilter, setVerifyFilter] = useState('ALL');
+  const [statusTab, setStatusTab] = useState('ALL');
+
+  const [sortBy, setSortBy] = useState<SortKey>('mail_status');
+  const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(25);
+
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileLeads, setMobileLeads] = useState<Lead[]>([]);
+  const [mobilePage, setMobilePage] = useState(1);
+  const [mobileHasMore, setMobileHasMore] = useState(true);
+  const [mobileLoading, setMobileLoading] = useState(false);
+
+  const [blockTarget, setBlockTarget] = useState<Lead | null>(null);
+  const [blocking, setBlocking] = useState(false);
+
+  useEffect(() => {
+    function check() { setIsMobile(window.innerWidth <= 768); }
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
+  const fetchLeads = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.listLeads({
+        q: q.trim() || undefined,
+        city: city.trim() || undefined,
+        status: statusTab !== 'ALL' ? statusTab : undefined,
+        verification_status: verifyFilter !== 'ALL' ? verifyFilter : undefined,
+        page: page + 1,
+        page_size: rowsPerPage,
+        sort_by: sortBy,
+        sort_order: sortDir,
+      });
+      setLeads(res.leads);
+      setTotal(res.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load leads');
+    } finally {
+      setLoading(false);
+    }
+  }, [q, city, statusTab, verifyFilter, page, rowsPerPage, sortBy, sortDir]);
+
+  useEffect(() => {
+    if (!isMobile) fetchLeads();
+  }, [fetchLeads, isMobile]);
+
+  const fetchMobilePage1 = useCallback(async () => {
+    setMobileLoading(true);
+    setMobileLeads([]);
+    setMobilePage(1);
+    setMobileHasMore(true);
+    try {
+      const res = await api.listLeads({
+        q: q.trim() || undefined,
+        city: city.trim() || undefined,
+        status: statusTab !== 'ALL' ? statusTab : undefined,
+        verification_status: verifyFilter !== 'ALL' ? verifyFilter : undefined,
+        page: 1,
+        page_size: 20,
+        sort_by: sortBy,
+        sort_order: sortDir,
+      });
+      setMobileLeads(res.leads);
+      setMobileHasMore(res.leads.length < res.total);
+      setTotal(res.total);
+    } catch (err) {
+      enqueueSnackbar(err instanceof Error ? err.message : 'Load error', { variant: 'error' });
+    } finally {
+      setMobileLoading(false);
+    }
+  }, [q, city, statusTab, verifyFilter, sortBy, sortDir, enqueueSnackbar]);
+
+  async function fetchMobileNext() {
+    const nextPage = mobilePage + 1;
+    try {
+      const res = await api.listLeads({
+        q: q.trim() || undefined,
+        city: city.trim() || undefined,
+        status: statusTab !== 'ALL' ? statusTab : undefined,
+        verification_status: verifyFilter !== 'ALL' ? verifyFilter : undefined,
+        page: nextPage,
+        page_size: 20,
+        sort_by: sortBy,
+        sort_order: sortDir,
+      });
+      setMobileLeads(prev => [...prev, ...res.leads]);
+      setMobilePage(nextPage);
+      setMobileHasMore(mobileLeads.length + res.leads.length < res.total);
+    } catch { /* silent */ }
+  }
+
+  useEffect(() => {
+    if (isMobile) fetchMobilePage1();
+  }, [fetchMobilePage1, isMobile]);
+
+  useEffect(() => {
+    return subscribeEvents(evt => {
+      if (['discovery:lead_added', 'outreach:sent', 'outreach:failed', 'outreach:in_progress'].includes(evt.type)) {
+        if (!isMobile) fetchLeads();
+      }
+    });
+  }, [subscribeEvents, fetchLeads, isMobile]);
+
+  function handleSort(col: SortKey) {
+    if (col === sortBy) {
+      setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortBy(col);
+      setSortDir('asc');
+    }
+    setPage(0);
+  }
+
+  function handleFilterChange() {
+    setPage(0);
+  }
+
+  async function handleBlock() {
+    if (!blockTarget) return;
+    setBlocking(true);
+    try {
+      await api.suppressLead(blockTarget.id);
+      enqueueSnackbar(`${blockTarget.email} blocked.`, { variant: 'info' });
+      setBlockTarget(null);
+      if (!isMobile) fetchLeads();
+      else fetchMobilePage1();
+    } catch (err) {
+      enqueueSnackbar(err instanceof Error ? err.message : 'Block failed', { variant: 'error' });
+    } finally {
+      setBlocking(false);
+    }
+  }
+
+  function handleExport() {
+    const token = getToken();
+    const url = `${api.exportCsvUrl()}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function clearFilters() {
+    setQ('');
+    setCity('');
+    setVerifyFilter('ALL');
+    setStatusTab('ALL');
+    setPage(0);
+  }
+
+  const hasFilters = q || city || verifyFilter !== 'ALL' || statusTab !== 'ALL';
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.toolbar}>
+        <Typography variant="h6" sx={{ flexShrink: 0, fontWeight: 700 }}>
+          HR Emails
+          {total > 0 && (
+            <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
+              ({total.toLocaleString()} total)
+            </Typography>
+          )}
+        </Typography>
+        <div className={styles.toolbarActions}>
+          <Tooltip title="Refresh">
+            <IconButton size="small" onClick={() => { if (!isMobile) fetchLeads(); else fetchMobilePage1(); }}>
+              <RefreshIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Button size="small" startIcon={<DownloadIcon />} onClick={handleExport} variant="outlined">
+            Export CSV
+          </Button>
+        </div>
+      </div>
+
+      <div className={styles.filters}>
+        <TextField
+          size="small"
+          placeholder="Search company or email…"
+          value={q}
+          onChange={e => { setQ(e.target.value); handleFilterChange(); }}
+          className={styles.searchInput}
+          slotProps={{
+            input: {
+              startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>,
+              endAdornment: q ? (
+                <InputAdornment position="end">
+                  <IconButton size="small" onClick={() => { setQ(''); handleFilterChange(); }}>
+                    <ClearIcon fontSize="small" />
+                  </IconButton>
+                </InputAdornment>
+              ) : null,
+            },
+          }}
+        />
+        <TextField
+          size="small"
+          placeholder="Filter city…"
+          value={city}
+          onChange={e => { setCity(e.target.value); handleFilterChange(); }}
+          className={styles.cityInput}
+        />
+        <Select
+          size="small"
+          value={verifyFilter}
+          onChange={e => { setVerifyFilter(e.target.value); handleFilterChange(); }}
+          className={styles.verifySelect}
+        >
+          {VERIFY_OPTIONS.map(o => (
+            <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>
+          ))}
+        </Select>
+        {hasFilters && (
+          <Button size="small" color="inherit" onClick={clearFilters} startIcon={<ClearIcon />}>
+            Clear
+          </Button>
+        )}
+      </div>
+
+      <Tabs
+        value={statusTab}
+        onChange={(_, v) => { setStatusTab(v); setPage(0); }}
+        variant="scrollable"
+        scrollButtons="auto"
+        sx={{ borderBottom: 1, borderColor: 'divider', mb: 1, minHeight: 40 }}
+      >
+        {MAIL_STATUS_TABS.map(t => (
+          <Tab key={t.value} value={t.value} label={t.label} sx={{ minHeight: 40, textTransform: 'none' }} />
+        ))}
+      </Tabs>
+
+      {error && (
+        <Alert severity="error" action={
+          <Button size="small" onClick={fetchLeads}>Retry</Button>
+        }>{error}</Alert>
+      )}
+
+      {isMobile ? (
+        <div id="mobileScrollParent" className={styles.mobileList}>
+          {mobileLoading && mobileLeads.length === 0 ? (
+            Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} variant="rounded" height={90} sx={{ mb: 1 }} />)
+          ) : mobileLeads.length === 0 ? (
+            <div className={styles.emptyState}>
+              <Typography color="text.secondary">No leads match your filters.</Typography>
+              {hasFilters && <Button size="small" onClick={clearFilters}>Clear Filters</Button>}
+            </div>
+          ) : (
+            <InfiniteScroll
+              dataLength={mobileLeads.length}
+              next={fetchMobileNext}
+              hasMore={mobileHasMore}
+              loader={<CircularProgress size={20} sx={{ display: 'block', mx: 'auto', my: 2 }} />}
+              endMessage={<Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', py: 2 }}>All leads loaded</Typography>}
+              scrollableTarget="mobileScrollParent"
+            >
+              {mobileLeads.map(lead => <LeadCard key={lead.id} lead={lead} onBlock={() => setBlockTarget(lead)} />)}
+            </InfiniteScroll>
+          )}
+        </div>
+      ) : (
+        <Paper elevation={0} sx={{ border: '1px solid rgba(0,0,0,0.08)', borderRadius: 2, overflow: 'hidden' }}>
+          <TableContainer>
+            <Table size="small" stickyHeader>
+              <TableHead>
+                <TableRow>
+                  {([
+                    { id: 'company_name', label: 'Company' },
+                    { id: 'email', label: 'Email' },
+                    { id: 'city', label: 'City' },
+                    { id: 'verification_status', label: 'Verified' },
+                    { id: 'mail_status', label: 'Status' },
+                    { id: 'mail_sent_at', label: 'Sent At' },
+                  ] as { id: SortKey; label: string }[]).map(col => (
+                    <TableCell key={col.id} sortDirection={sortBy === col.id ? sortDir : false}>
+                      <TableSortLabel
+                        active={sortBy === col.id}
+                        direction={sortBy === col.id ? sortDir : 'asc'}
+                        onClick={() => handleSort(col.id)}
+                      >
+                        {col.label}
+                      </TableSortLabel>
+                    </TableCell>
+                  ))}
+                  <TableCell align="right">Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {loading ? (
+                  Array.from({ length: rowsPerPage }).map((_, i) => (
+                    <TableRow key={i}>
+                      {Array.from({ length: 7 }).map((_, j) => (
+                        <TableCell key={j}><Skeleton variant="text" /></TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : leads.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
+                      <Typography color="text.secondary">No leads match your filters.</Typography>
+                      {hasFilters && <Button size="small" sx={{ mt: 1 }} onClick={clearFilters}>Clear Filters</Button>}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  leads.map(lead => (
+                    <TableRow key={lead.id} hover>
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>{lead.company_name}</Typography>
+                        <Typography variant="caption" color="text.secondary">{lead.role_title}</Typography>
+                      </TableCell>
+                      <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{lead.email}</TableCell>
+                      <TableCell>{lead.city ?? '—'}</TableCell>
+                      <TableCell>{verifyChip(lead.verification_status)}</TableCell>
+                      <TableCell>{statusChip(lead.mail_status)}</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                        {lead.mail_sent_at ? new Date(lead.mail_sent_at).toLocaleString() : '—'}
+                      </TableCell>
+                      <TableCell align="right">
+                        {lead.mail_status !== 'suppressed' && (
+                          <Tooltip title="Block this lead">
+                            <IconButton size="small" color="error" onClick={() => setBlockTarget(lead)}>
+                              <BlockIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <Divider />
+          <TablePagination
+            component="div"
+            count={total}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={(_, p) => setPage(p)}
+            onRowsPerPageChange={e => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
+            rowsPerPageOptions={[10, 25, 50, 100]}
+          />
+        </Paper>
+      )}
+
+      <Dialog open={Boolean(blockTarget)} onClose={() => setBlockTarget(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Block this lead?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            <strong>{blockTarget?.email}</strong> will be suppressed and no emails will be sent to them.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setBlockTarget(null)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            disabled={blocking}
+            startIcon={blocking ? <CircularProgress size={14} color="inherit" /> : undefined}
+            onClick={handleBlock}
+          >
+            {blocking ? 'Blocking…' : 'Block'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </div>
+  );
+}
+
+function LeadCard({ lead, onBlock }: { lead: Lead; onBlock: () => void }) {
+  return (
+    <Paper className={styles.leadCard} elevation={0}>
+      <div className={styles.leadCardTop}>
+        <div>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{lead.company_name}</Typography>
+          <Typography variant="caption" color="text.secondary">{lead.role_title}</Typography>
+        </div>
+        <div className={styles.leadCardChips}>
+          {verifyChip(lead.verification_status)}
+          {statusChip(lead.mail_status)}
+        </div>
+      </div>
+      <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.78rem', mt: 0.5 }}>
+        {lead.email}
+      </Typography>
+      <div className={styles.leadCardBottom}>
+        <Typography variant="caption" color="text.secondary">{lead.city ?? '—'}</Typography>
+        {lead.mail_status !== 'suppressed' && (
+          <IconButton size="small" color="error" onClick={onBlock} aria-label="Block lead">
+            <BlockIcon fontSize="small" />
+          </IconButton>
+        )}
+      </div>
+    </Paper>
+  );
+}
