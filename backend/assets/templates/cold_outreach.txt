@@ -2,23 +2,23 @@ Dear {{ hr_name }},
 
 I hope this email finds you well.
 
-I noticed that {{ company_name }} is actively expanding its engineering team for the {{ role_title }} role in {{ city }}. Having worked extensively with modern full-stack architectures, I am eager to contribute to your engineering goals.
+I noticed that {{ company_name }} is hiring for the {{ role_title }} role in {{ city }}. With hands-on experience building distributed backend systems, full-stack web applications, and LLM/RAG workflows, I would love to contribute to your engineering team.
 
-A quick summary of what I bring to {{ company_name }}:
-- Backend & Microservices: High-throughput REST & GraphQL APIs in Node.js (Express/NestJS) and Python (FastAPI), with PostgreSQL/MongoDB optimization and message queues.
-- Frontend Engineering: Responsive, high-performance web applications with React.js, Next.js, and TypeScript.
-- System Quality: Clean Architecture, vertical-slice patterns, robust test coverage, and automated CI/CD pipelines.
+A quick snapshot of what I bring to {{ company_name }}:
+- Backend & Distributed Systems: Production microservices and event-driven architectures (DDD, CQRS, Inbox-Outbox) using NestJS, Node.js, Express, TypeScript, Python, PostgreSQL (TypeORM), MongoDB (Mongoose), Redis, RabbitMQ, and BullMQ.
+- AI, RAG & LLM Workflows: Practical experience integrating LLMs, Retrieval-Augmented Generation (RAG) pipelines, and agentic workflows using LangChain, LangGraph, Google Gemini API, and async worker queues (e.g., an AI Problem Analyzer for automated log/trace diagnosis).
+- Full-Stack & Payments: Responsive UIs with React, Next.js, TypeScript, and MUI/TailwindCSS, alongside secure payment & webhook integrations (Stripe Connect, PayMongo, Razorpay), Docker, and 220+ DSA problems solved on LeetCode (C++).
 
-I have attached my updated resume for your review.{% if sender_portfolio or sender_github or sender_linkedin %} You can also explore my technical background at the links below:
+I have attached my resume for your review.{% if sender_portfolio or sender_github or sender_linkedin %} You can also explore my projects and background below:
 {% if sender_portfolio %}Portfolio: {{ sender_portfolio }}
 {% endif %}{% if sender_github %}GitHub: {{ sender_github }}
 {% endif %}{% if sender_linkedin %}LinkedIn: {{ sender_linkedin }}
 {% endif %}{% endif %}
-I would welcome the opportunity to discuss how my skill set aligns with your team's upcoming milestones. Are you available for a brief 10-minute introductory call this week?
+I would welcome a brief 10-minute call this week to discuss how my background in backend systems, full-stack development, and LLM/RAG engineering aligns with {{ company_name }}.
 
 Thank you for your time and consideration.
 
 Warm regards,
 {{ sender_name }}
-Full Stack Developer (Node.js / MERN / Python)
+Backend & Full Stack Engineer (NestJS / Node.js / Next.js / LLM & RAG)
 {% if sender_phone %}Phone: {{ sender_phone }}{% endif %}

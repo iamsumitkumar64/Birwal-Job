@@ -28,6 +28,7 @@ export function OutreachView() {
   const [maxDelay, setMaxDelay] = useState(String(user?.max_delay_seconds ?? 75));
 
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [previewSubject, setPreviewSubject] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -71,7 +72,8 @@ export function OutreachView() {
         role_title: user?.discovery_roles?.split(',')[0]?.trim() ?? 'Software Engineer',
         city: user?.discovery_cities?.split(',')[0]?.trim() ?? 'Bangalore',
       });
-      setPreviewHtml(res.body_html);
+      setPreviewHtml(res.html);
+      setPreviewSubject(res.subject);
     } catch (err) {
       enqueueSnackbar(err instanceof Error ? err.message : 'Preview failed', { variant: 'error' });
     } finally {
@@ -241,14 +243,21 @@ export function OutreachView() {
           <Paper elevation={0} className={styles.card} sx={{ height: '100%' }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>Email Preview</Typography>
             {previewHtml ? (
-              <div className={styles.previewFrame}>
-                <iframe
-                  srcDoc={previewHtml}
-                  title="Email Preview"
-                  sandbox="allow-same-origin"
-                  style={{ width: '100%', height: '100%', border: 'none', borderRadius: 6 }}
-                />
-              </div>
+              <>
+                {previewSubject && (
+                  <Typography variant="body2" sx={{ mb: 1.5, color: 'text.secondary' }}>
+                    <strong>Subject:</strong> {previewSubject}
+                  </Typography>
+                )}
+                <div className={styles.previewFrame}>
+                  <iframe
+                    srcDoc={previewHtml}
+                    title="Email Preview"
+                    sandbox="allow-same-origin"
+                    style={{ width: '100%', height: '100%', border: 'none', borderRadius: 6 }}
+                  />
+                </div>
+              </>
             ) : (
               <div className={styles.previewEmpty}>
                 <PreviewIcon sx={{ fontSize: 48, color: '#d1d5db', mb: 1 }} />

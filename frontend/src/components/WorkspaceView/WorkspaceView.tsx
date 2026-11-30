@@ -227,7 +227,7 @@ export function WorkspaceView({
         city: 'Bengaluru',
       });
       setPreviewSubject(res.subject);
-      setPreviewHtml(res.body_html);
+      setPreviewHtml(res.html);
     } catch (err) {
       enqueueSnackbar(err instanceof Error ? err.message : 'Preview failed', { variant: 'error' });
     }

@@ -2,23 +2,23 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Application for Full Stack Developer</title>
+    <title>Application for {{ role_title }}</title>
 </head>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333333; margin: 0; padding: 20px;">
     <p>Dear {{ hr_name }},</p>
 
     <p>I hope this email finds you well.</p>
 
-    <p>I noticed that <strong>{{ company_name }}</strong> is actively expanding its engineering team for the <strong>{{ role_title }}</strong> role in {{ city }}. Having worked extensively with modern full-stack architectures, I am eager to contribute to your engineering goals.</p>
+    <p>I noticed that <strong>{{ company_name }}</strong> is hiring for the <strong>{{ role_title }}</strong> role in {{ city }}. With hands-on experience building distributed backend systems, full-stack web applications, and LLM/RAG workflows, I would love to contribute to your engineering team.</p>
 
-    <p><strong>A quick summary of what I bring to {{ company_name }}:</strong></p>
+    <p><strong>A quick snapshot of what I bring to {{ company_name }}:</strong></p>
     <ul>
-        <li><strong>Backend & Microservices:</strong> High-throughput REST & GraphQL APIs in Node.js (Express/NestJS) and Python (FastAPI), with PostgreSQL/MongoDB optimization and message queues (Redis/RabbitMQ).</li>
-        <li><strong>Frontend Engineering:</strong> Responsive, high-performance web applications with React.js, Next.js, and TypeScript.</li>
-        <li><strong>System Quality:</strong> Clean Architecture, vertical-slice patterns, robust test coverage, and automated CI/CD pipelines.</li>
+        <li><strong>Backend &amp; Distributed Systems:</strong> Production microservices and event-driven architectures (DDD, CQRS, Inbox-Outbox) using NestJS, Node.js, Express, TypeScript, Python, PostgreSQL (TypeORM), MongoDB (Mongoose), Redis, RabbitMQ, and BullMQ.</li>
+        <li><strong>AI, RAG &amp; LLM Workflows:</strong> Practical experience integrating LLMs, Retrieval-Augmented Generation (RAG) pipelines, and agentic workflows using LangChain, LangGraph, Google Gemini API, and async worker queues (e.g., an AI Problem Analyzer for automated log/trace diagnosis).</li>
+        <li><strong>Full-Stack &amp; Payments:</strong> Responsive UIs with React, Next.js, TypeScript, and MUI/TailwindCSS, alongside secure payment &amp; webhook integrations (Stripe Connect, PayMongo, Razorpay), Docker, and 220+ DSA problems solved on LeetCode (C++).</li>
     </ul>
 
-    <p>I have attached my updated resume for your review.{% if sender_portfolio or sender_github or sender_linkedin %} You can also explore my technical projects and background at the links below:{% endif %}</p>
+    <p>I have attached my resume for your review.{% if sender_portfolio or sender_github or sender_linkedin %} You can also explore my projects and background below:{% endif %}</p>
 
     {% if sender_portfolio or sender_github or sender_linkedin %}
     <div style="background-color: #f8fafc; border-left: 4px solid #4f46e5; border-radius: 4px; padding: 12px 16px; margin: 18px 0; font-size: 14px;">
@@ -28,13 +28,13 @@
     </div>
     {% endif %}
 
-    <p>I would welcome the opportunity to discuss how my skill set aligns with your team's upcoming milestones. Are you available for a brief 10-minute introductory call this week?</p>
+    <p>I would welcome a brief 10-minute call this week to discuss how my background in backend systems, full-stack development, and LLM/RAG engineering aligns with {{ company_name }}.</p>
 
     <p>Thank you for your time and consideration.</p>
 
     <p>Warm regards,<br>
     <strong>{{ sender_name }}</strong><br>
-    Full Stack Developer (Node.js / MERN / Python)<br>
+    Backend &amp; Full Stack Engineer (NestJS / Node.js / Next.js / LLM &amp; RAG)<br>
     {% if sender_phone %}📞 {{ sender_phone }}<br>{% endif %}
     </p>
 </body>

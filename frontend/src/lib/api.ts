@@ -179,7 +179,7 @@ export const api = {
   updateTemplate: (id: string, payload: { subject_template?: string; body_html?: string; is_default?: boolean }) =>
     request<EmailTemplate>(`/templates/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   previewEmail: (payload: { custom_subject: string; custom_body_html: string; company_name: string; role_title: string; city: string }) =>
-    request<{ subject: string; body_html: string }>('/outreach/preview', {
+    request<{ subject: string; html: string }>('/outreach/preview', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
