@@ -4,6 +4,8 @@ from infrastructure.database.config.config import Base, sync_engine, async_engin
 import infrastructure.repository.models  # Ensure all models are registered
 
 USER_COLUMNS_MIGRATION = [
+    "CREATE EXTENSION IF NOT EXISTS vector;",
+    "CREATE INDEX IF NOT EXISTS ix_vector_chunks_embedding_hnsw ON vector_chunks USING hnsw (embedding vector_cosine_ops);",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_path VARCHAR(500);",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_filename VARCHAR(255);",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(50);",
@@ -55,6 +57,9 @@ USER_COLUMNS_MIGRATION = [
 def init_db_sync():
     """Create all tables synchronously (useful for setup scripts)."""
     print("Creating all tables in database...")
+    with sync_engine.connect() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
+        conn.commit()
     Base.metadata.create_all(bind=sync_engine)
     with sync_engine.connect() as conn:
         for stmt in USER_COLUMNS_MIGRATION:
@@ -65,6 +70,7 @@ def init_db_sync():
 async def init_db_async():
     """Create all tables asynchronously."""
     async with async_engine.begin() as conn:
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
         await conn.run_sync(Base.metadata.create_all)
         for stmt in USER_COLUMNS_MIGRATION:
             await conn.execute(text(stmt))

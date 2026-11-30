@@ -1,13 +1,20 @@
 import uuid
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from jinja2.sandbox import SandboxedEnvironment
 
+from infrastructure.ai import generate_text, is_ai_configured
 from infrastructure.database.config.config import get_async_session, settings
 from infrastructure.email_client.formatter import ensure_html_formatted
 from infrastructure.repository.models import EmailTemplate, User
+from infrastructure.repository.vector_repo import VectorRepository
 from infrastructure.security.deps import get_current_user
-from feature.outreach.preview_email.dto import PreviewEmailRequest, PreviewEmailResponse
+from feature.outreach.preview_email.dto import (
+    PreviewEmailRequest,
+    PreviewEmailResponse,
+    TailorEmailRequest,
+    TailorEmailResponse,
+)
 from feature.outreach.send_emails.handler import SendEmailsHandler
 
 router = APIRouter()
@@ -91,3 +98,54 @@ async def preview_email_endpoint(
         subject = f"Application for {request.role_title} — {sender_name}"
 
     return PreviewEmailResponse(subject=subject, html=html)
+
+
+@router.post("/tailor", response_model=TailorEmailResponse)
+async def tailor_email_with_rag(
+    request: TailorEmailRequest,
+    session: AsyncSession = Depends(get_async_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Tailor the outreach HTML template using top-k pgvector resume chunks."""
+    if not is_ai_configured():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="GEMINI_API_KEY is not configured in backend/.env",
+        )
+
+    query = f"{request.role_title} {request.company_name} {request.city}"
+    chunks = await VectorRepository.search_chunks(
+        session=session,
+        user_id=current_user.id,
+        query=query,
+        source_type="resume",
+        top_k=4,
+    )
+    if not chunks:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No resume chunks indexed yet. Upload or re-index your PDF resume in Settings first.",
+        )
+
+    resume_context = "\n\n".join(f"- {c['content']}" for c in chunks)
+    prompt = (
+        f"You are tailoring a concise cold outreach HTML email for the role '{request.role_title}' "
+        f"at '{request.company_name}' in '{request.city}'.\n"
+        "Use ONLY facts from the candidate's indexed resume chunks below. Highlight the most relevant "
+        "skills (including backend/distributed systems, full-stack, and RAG/LLM/AI if present in the resume).\n"
+        "IMPORTANT: Preserve Jinja placeholders {{ hr_name }}, {{ company_name }}, {{ role_title }}, "
+        "{{ city }}, {{ sender_name }}, {{ sender_phone }}, {{ sender_portfolio }}, {{ sender_github }}, "
+        "{{ sender_linkedin }} so the template works across leads.\n"
+        "Return ONLY clean HTML body tags (<p>, <ul>, <li>, <strong>, <div>) without markdown fences.\n\n"
+        f"INDEXED RESUME CHUNKS:\n{resume_context}\n\n"
+        f"CURRENT TEMPLATE (for structure reference):\n{(request.current_body_html or '')[:2500]}"
+    )
+    tailored = await generate_text(prompt, temperature=0.25)
+    if not tailored:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Gemini did not return a tailored template. Check GEMINI_API_KEY.",
+        )
+
+    cleaned = tailored.replace("```html", "").replace("```", "").strip()
+    return TailorEmailResponse(body_html=cleaned, chunks_used=len(chunks))

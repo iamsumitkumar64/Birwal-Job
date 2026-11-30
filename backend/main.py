@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from feature.analytics.analytics_router import analytics_router
 from feature.auth.auth_router import auth_router
 from feature.events.ws_router import ws_router
+from feature.mcp import mcp_server
 from feature.outreach.outreach_router import outreach_router
 from feature.scraper.scraper_router import scraper_router
 from feature.templates.controller import router as templates_router
@@ -58,3 +59,4 @@ app.include_router(outreach_router)
 app.include_router(analytics_router)
 app.include_router(templates_router)
 app.include_router(ws_router)
+app.mount("/mcp/rag", mcp_server.streamable_http_app())

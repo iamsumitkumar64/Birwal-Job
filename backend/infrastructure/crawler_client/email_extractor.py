@@ -258,3 +258,48 @@ class EmailExtractor:
             return True, reason, status_val
 
         return True, None, "EXTRACTED_MX_ONLY"
+
+    @classmethod
+    async def extract_hr_emails_with_llm(cls, html_or_text: str) -> list[tuple[str, int]]:
+        """Use Gemini structured output as a fallback for obfuscated or unstructured HR emails.
+        Never fabricates emails: only accepts addresses whose local+domain appear in the source text."""
+        from pydantic import BaseModel
+        from bs4 import BeautifulSoup
+        from infrastructure.ai import generate_structured, is_ai_configured
+
+        if not is_ai_configured() or not html_or_text:
+            return []
+
+        class _ExtractedEmails(BaseModel):
+            emails: list[str] = []
+
+        soup = BeautifulSoup(html_or_text, "html.parser")
+        for tag in soup(["script", "style", "noscript"]):
+            tag.decompose()
+        visible = " ".join(soup.get_text(separator=" ").split())[:4500]
+        if not visible:
+            return []
+
+        prompt = (
+            "Extract ONLY real HR, recruiting, careers, or talent acquisition email addresses "
+            "explicitly written in the webpage text below (including obfuscated forms like "
+            "'hr [at] company [dot] com'). Do NOT invent or guess any email address.\n\n"
+            f"PAGE TEXT:\n{visible}"
+        )
+        res = await generate_structured(prompt, _ExtractedEmails)
+        if not res or not res.emails:
+            return []
+
+        visible_lower = visible.lower()
+        verified: list[tuple[str, int]] = []
+        for raw_email in res.emails[:5]:
+            cand = raw_email.strip().lower()
+            if "@" not in cand:
+                continue
+            local, dom = cand.rsplit("@", 1)
+            if local not in visible_lower or dom.split(".")[0] not in visible_lower:
+                continue
+            blocked, _ = cls.is_non_hr_or_marketing(cand)
+            if not blocked:
+                verified.append((cand, cls.score_hr_relevance(cand, page_is_hiring=True)))
+        return verified

@@ -97,7 +97,7 @@ services:
       - job-mail-sender-network
 
   database:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     container_name: job-mail-sender-database
     restart: always
     ports:

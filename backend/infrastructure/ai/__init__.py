@@ -1,0 +1,19 @@
+from infrastructure.ai.gemini_client import (
+    embed_batch,
+    embed_text,
+    generate_structured,
+    generate_text,
+    is_ai_configured,
+)
+from infrastructure.ai.pdf_chunker import chunk_text, extract_pdf_text, normalize_whitespace
+
+__all__ = [
+    "chunk_text",
+    "embed_batch",
+    "embed_text",
+    "extract_pdf_text",
+    "generate_structured",
+    "generate_text",
+    "is_ai_configured",
+    "normalize_whitespace",
+]

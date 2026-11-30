@@ -226,7 +226,10 @@ class FindLeadsHandler:
                                     added += 1
                                 break
 
-        for em, score in JobBoardExtractor.extract_hr_emails_from_posting_page(html, board_domain)[:3]:
+        direct_matches = JobBoardExtractor.extract_hr_emails_from_posting_page(html, board_domain)[:3]
+        if not direct_matches:
+            direct_matches = await EmailExtractor.extract_hr_emails_with_llm(html)
+        for em, score in direct_matches:
             if await FindLeadsHandler._save_verified_candidate(
                 session, em, score, "", city, role, source_url, "hiring_page_direct", user_id
             ):
@@ -423,7 +426,8 @@ class FindLeadsHandler:
                         break
 
                     discovered_urls = await SourceDiscoverer.discover_hiring_urls(
-                        role=role, city=city, fast_http=fast_http, max_results=20, preferred_portals=preferred_portals
+                        role=role, city=city, fast_http=fast_http, max_results=20,
+                        preferred_portals=preferred_portals, use_ai=request.use_ai,
                     )
                     prefetched_pages = await asyncio.gather(
                         *(fast_http.fetch_page(item["url"], timeout=5.0) for item in discovered_urls),

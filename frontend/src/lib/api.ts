@@ -137,6 +137,10 @@ export const api = {
     fd.append('file', file);
     return request<User>('/auth/resume', { method: 'POST', body: fd });
   },
+  resumeRagStatus: () =>
+    request<{ chunks_count: number; ai_configured: boolean; has_resume: boolean }>('/auth/resume/rag-status'),
+  reindexResume: () =>
+    request<{ chunks_count: number; ai_configured: boolean }>('/auth/resume/reindex', { method: 'POST' }),
   resumeDownloadUrl: () => '/backend/auth/resume/download',
   listLeads: (params: {
     q?: string;
@@ -163,7 +167,7 @@ export const api = {
   },
   suppressLead: (id: string) =>
     request<{ suppressed: string }>(`/scraper/leads/${id}/suppress`, { method: 'POST' }),
-  findLeads: (payload: { roles: string[]; cities: string[]; days_old: number; target_leads: number }) =>
+  findLeads: (payload: { roles: string[]; cities: string[]; days_old: number; target_leads: number; use_ai?: boolean }) =>
     request<{ message: string }>('/scraper/find-leads', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -180,6 +184,11 @@ export const api = {
     request<EmailTemplate>(`/templates/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   previewEmail: (payload: { custom_subject: string; custom_body_html: string; company_name: string; role_title: string; city: string }) =>
     request<{ subject: string; html: string }>('/outreach/preview', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  tailorEmail: (payload: { company_name: string; role_title: string; city: string; current_body_html?: string }) =>
+    request<{ body_html: string; chunks_used: number }>('/outreach/tailor', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

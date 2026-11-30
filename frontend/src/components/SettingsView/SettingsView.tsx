@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Chip, CircularProgress, LinearProgress, Paper, TextField, Typography } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useSnackbar } from 'notistack';
 import { api, getToken } from '@/lib/api';
 import { useAppContext } from '@/components/AppShell';
@@ -40,6 +41,14 @@ export function SettingsView() {
   const [resumeState, setResumeState] = useState<'idle' | 'uploading' | 'completed' | 'failed'>('idle');
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [downloadingResume, setDownloadingResume] = useState(false);
+  const [ragChunks, setRagChunks] = useState<number | null>(null);
+  const [reindexing, setReindexing] = useState(false);
+
+  useEffect(() => {
+    api.resumeRagStatus()
+      .then((s) => setRagChunks(s.chunks_count))
+      .catch(() => {});
+  }, []);
 
   const portfolioError = !isValidHttpUrl(portfolioUrl) ? 'Must start with http:// or https://' : '';
   const githubError = !isValidHttpUrl(githubUrl) ? 'Must start with http:// or https://' : '';
@@ -82,6 +91,7 @@ export function SettingsView() {
       const updated = await api.uploadResume(file);
       setUser(updated);
       setResumeState('completed');
+      api.resumeRagStatus().then((s) => setRagChunks(s.chunks_count)).catch(() => {});
       enqueueSnackbar(`Uploaded resume: ${updated.resume_filename}`, { variant: 'success' });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Resume upload failed';
@@ -142,6 +152,14 @@ export function SettingsView() {
               {resumeState === 'failed' && (
                 <Chip size="small" color="error" variant="outlined" label="Upload Failed" />
               )}
+              {ragChunks !== null && (
+                <Chip
+                  size="small"
+                  color={ragChunks > 0 ? 'primary' : 'default'}
+                  variant="outlined"
+                  label={ragChunks > 0 ? `RAG Indexed: ${ragChunks} chunks` : 'RAG: Not indexed'}
+                />
+              )}
             </div>
             {resumeError && (
               <Typography variant="caption" color="error">
@@ -151,18 +169,41 @@ export function SettingsView() {
           </div>
           <div className={styles.resumeActions}>
             {user?.resume_filename && (
-              <Button
-                variant="outlined"
-                size="small"
-                color="inherit"
-                disabled={downloadingResume}
-                startIcon={
-                  downloadingResume ? <CircularProgress size={14} color="inherit" /> : <VisibilityOutlinedIcon />
-                }
-                onClick={handlePreviewResume}
-              >
-                {downloadingResume ? 'Opening...' : 'Preview PDF'}
-              </Button>
+              <>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="secondary"
+                  disabled={reindexing}
+                  startIcon={reindexing ? <CircularProgress size={14} color="inherit" /> : <AutoAwesomeIcon />}
+                  onClick={async () => {
+                    setReindexing(true);
+                    try {
+                      const res = await api.reindexResume();
+                      setRagChunks(res.chunks_count);
+                      enqueueSnackbar(`Indexed ${res.chunks_count} resume chunks into pgvector.`, { variant: 'success' });
+                    } catch (err) {
+                      enqueueSnackbar(err instanceof Error ? err.message : 'Re-index failed', { variant: 'error' });
+                    } finally {
+                      setReindexing(false);
+                    }
+                  }}
+                >
+                  {reindexing ? 'Indexing...' : 'Re-index RAG'}
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="inherit"
+                  disabled={downloadingResume}
+                  startIcon={
+                    downloadingResume ? <CircularProgress size={14} color="inherit" /> : <VisibilityOutlinedIcon />
+                  }
+                  onClick={handlePreviewResume}
+                >
+                  {downloadingResume ? 'Opening...' : 'Preview PDF'}
+                </Button>
+              </>
             )}
             <Button
               component="label"

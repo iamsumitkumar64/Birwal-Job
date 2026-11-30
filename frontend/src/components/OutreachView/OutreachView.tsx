@@ -7,6 +7,7 @@ import {
   TextField, Typography,
 } from '@mui/material';
 import PreviewIcon from '@mui/icons-material/PreviewOutlined';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import SendIcon from '@mui/icons-material/Send';
 import SaveIcon from '@mui/icons-material/Save';
 import { api, EmailTemplate } from '@/lib/api';
@@ -30,6 +31,7 @@ export function OutreachView() {
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewSubject, setPreviewSubject] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [tailoring, setTailoring] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
@@ -78,6 +80,24 @@ export function OutreachView() {
       enqueueSnackbar(err instanceof Error ? err.message : 'Preview failed', { variant: 'error' });
     } finally {
       setPreviewing(false);
+    }
+  }
+
+  async function handleTailorWithRag() {
+    setTailoring(true);
+    try {
+      const res = await api.tailorEmail({
+        company_name: 'Target Company',
+        role_title: user?.discovery_roles?.split(',')[0]?.trim() ?? 'Full Stack / AI Engineer',
+        city: user?.discovery_cities?.split(',')[0]?.trim() ?? 'Bengaluru',
+        current_body_html: body,
+      });
+      setBody(res.body_html);
+      enqueueSnackbar(`Tailored using ${res.chunks_used} indexed resume chunks.`, { variant: 'success' });
+    } catch (err) {
+      enqueueSnackbar(err instanceof Error ? err.message : 'RAG tailoring failed', { variant: 'error' });
+    } finally {
+      setTailoring(false);
     }
   }
 
@@ -177,6 +197,16 @@ export function OutreachView() {
                 disabled={previewing || Boolean(subjectError) || Boolean(bodyError)}
               >
                 {previewing ? 'Generating…' : 'Preview Email'}
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                color="secondary"
+                startIcon={tailoring ? <CircularProgress size={14} color="inherit" /> : <AutoAwesomeIcon />}
+                onClick={handleTailorWithRag}
+                disabled={tailoring}
+              >
+                {tailoring ? 'Tailoring…' : 'Tailor with Resume RAG'}
               </Button>
               <Button
                 variant="outlined"

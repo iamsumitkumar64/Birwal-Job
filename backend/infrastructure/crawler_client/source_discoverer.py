@@ -90,6 +90,28 @@ class SourceDiscoverer:
             f'"{role}" "{city}" jobs apply email',
         ] + site_queries
 
+    @staticmethod
+    async def expand_queries_with_llm(role: str, city: str) -> list[str]:
+        """Generate targeted ATS and career-page search queries via Gemini when configured."""
+        from pydantic import BaseModel
+        from infrastructure.ai import generate_structured, is_ai_configured
+
+        if not is_ai_configured():
+            return []
+
+        class _QueryExpansion(BaseModel):
+            queries: list[str] = []
+
+        prompt = (
+            f"Generate 2 concise web search queries to find public HR, recruiting, or careers email "
+            f"addresses for '{role}' jobs in '{city}'. Focus on startup job boards, ATS boards, or "
+            f"company career pages with mailto/contact emails. Return only search query strings."
+        )
+        res = await generate_structured(prompt, _QueryExpansion)
+        if not res or not res.queries:
+            return []
+        return [q.strip() for q in res.queries if q.strip()][:2]
+
     @classmethod
     async def discover_hiring_urls(
         cls,
@@ -98,6 +120,7 @@ class SourceDiscoverer:
         fast_http: FastHttpClient,
         max_results: int = 20,
         preferred_portals: list[str] | None = None,
+        use_ai: bool = True,
     ) -> list[dict]:
         portals = preferred_portals or DEFAULT_PORTALS
         cache_key = (role.strip().lower(), city.strip().lower(), ",".join(portals))
@@ -106,6 +129,9 @@ class SourceDiscoverer:
             return cached[1][:max_results]
 
         queries = cls.build_queries(role, city, preferred_portals=portals)
+        if use_ai:
+            extra_queries = await cls.expand_queries_with_llm(role, city)
+            queries = queries + [q for q in extra_queries if q not in queries]
         sem = asyncio.Semaphore(3)
 
         async def _run_query(q: str, idx: int) -> list[dict]:

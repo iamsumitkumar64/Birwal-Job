@@ -5,8 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from feature.auth.dto import AuthResponse, LoginRequest, RegisterRequest, UpdateProfileRequest, UserResponse
+from infrastructure.ai import is_ai_configured
 from infrastructure.database.config.config import get_async_session
 from infrastructure.repository.models import User
+from infrastructure.repository.vector_repo import VectorRepository
 from infrastructure.security.crypto import encrypt_secret
 from infrastructure.security.deps import get_current_user
 from infrastructure.security.jwt_token import create_access_token
@@ -74,7 +76,38 @@ async def upload_resume(
     current_user.resume_filename = filename
     await session.commit()
     await session.refresh(current_user)
+    try:
+        await VectorRepository.index_resume_pdf(session, current_user.id, target_path)
+    except Exception:
+        pass
     return UserResponse.from_user(current_user)
+
+
+@router.get("/resume/rag-status")
+async def resume_rag_status(
+    session: AsyncSession = Depends(get_async_session),
+    current_user: User = Depends(get_current_user),
+):
+    chunks_count = await VectorRepository.count_chunks(session, current_user.id, source_type="resume")
+    return {
+        "chunks_count": chunks_count,
+        "ai_configured": is_ai_configured(),
+        "has_resume": bool(current_user.resume_path and os.path.exists(current_user.resume_path)),
+    }
+
+
+@router.post("/resume/reindex")
+async def reindex_resume(
+    session: AsyncSession = Depends(get_async_session),
+    current_user: User = Depends(get_current_user),
+):
+    if not current_user.resume_path or not os.path.exists(current_user.resume_path):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No uploaded resume found")
+    chunks_count = await VectorRepository.index_resume_pdf(session, current_user.id, current_user.resume_path)
+    return {
+        "chunks_count": chunks_count,
+        "ai_configured": is_ai_configured(),
+    }
 
 
 @router.get("/resume/download")

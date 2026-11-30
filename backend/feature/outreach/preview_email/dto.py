@@ -17,3 +17,15 @@ class PreviewEmailRequest(BaseModel):
 class PreviewEmailResponse(BaseModel):
     subject: str
     html: str
+
+
+class TailorEmailRequest(BaseModel):
+    company_name: str = Field(default="Acme Tech", min_length=1)
+    role_title: str = Field(default="Full Stack / AI Engineer", min_length=1)
+    city: str = Field(default="Bengaluru")
+    current_body_html: str | None = None
+
+
+class TailorEmailResponse(BaseModel):
+    body_html: str
+    chunks_used: int

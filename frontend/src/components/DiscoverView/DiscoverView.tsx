@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Alert, Button, Chip, CircularProgress, Paper,
-  TextField, Tooltip, Typography,
+  Alert, Button, Chip, CircularProgress, FormControlLabel, Paper,
+  Switch, TextField, Tooltip, Typography,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/ManageSearch';
 import StopIcon from '@mui/icons-material/StopCircleOutlined';
@@ -31,6 +31,7 @@ export function DiscoverView() {
   const [roles, setRoles] = useState<string[]>(() => parseCsvList(user?.discovery_roles));
   const [cities, setCities] = useState<string[]>(() => parseCsvList(user?.discovery_cities));
   const [target, setTarget] = useState(String(user?.discovery_target_leads ?? 100));
+  const [useAi, setUseAi] = useState(true);
   const [searching, setSearching] = useState(false);
   const [totalLeads, setTotalLeads] = useState<number | null>(null);
   const [loadingLeads, setLoadingLeads] = useState(true);
@@ -67,6 +68,7 @@ export function DiscoverView() {
         cities,
         days_old: 30,
         target_leads: targetNum,
+        use_ai: useAi,
       };
       await api.updateProfile({
         discovery_roles: roles.join(', '),
@@ -120,9 +122,17 @@ export function DiscoverView() {
       <Paper component="form" onSubmit={handleFind} className={styles.findCard} elevation={0}>
         <div className={styles.cardHeader}>
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Find HR Emails</Typography>
-          {crawlerRunning && (
-            <Chip size="small" color="warning" label="Search running" variant="outlined" />
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Tooltip title="Use Gemini LLM for smarter ATS/career queries and obfuscated email extraction (never fabricates emails)">
+              <FormControlLabel
+                control={<Switch size="small" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} disabled={crawlerRunning} />}
+                label={<Typography variant="caption">AI Discovery</Typography>}
+              />
+            </Tooltip>
+            {crawlerRunning && (
+              <Chip size="small" color="warning" label="Search running" variant="outlined" />
+            )}
+          </div>
         </div>
 
         {crawlerRunning && (
