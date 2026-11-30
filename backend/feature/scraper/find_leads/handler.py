@@ -337,7 +337,7 @@ class FindLeadsHandler:
                 if not parsed_c.netloc:
                     return []
                 base_url = f"{parsed_c.scheme or 'https'}://{parsed_c.netloc}"
-                probe_urls = [f"{base_url}{p}" for p in ("/careers", "/jobs", "/hiring", "/join-us")]
+                probe_urls = [f"{base_url}{p}" for p in ("/careers", "/jobs", "/hiring", "/join-us", "/contact", "/about", "/")]
                 async with probe_sem:
                     results = await asyncio.gather(
                         *(fast_http.fetch_page(u, timeout=4.5) for u in probe_urls),
@@ -400,6 +400,8 @@ class FindLeadsHandler:
                         if isinstance(p_res, tuple) and len(p_res) == 3 and p_res[0] == 200 and p_res[2]:
                             p_emails = EmailExtractor.extract_emails(p_res[2])
                             p_ranked = EmailExtractor.filter_and_rank_hr_emails(p_emails, page_is_hiring=True)
+                            if not p_ranked and request.use_ai:
+                                p_ranked = await EmailExtractor.extract_hr_emails_with_llm(p_res[2])
                             for email, score in p_ranked[:2]:
                                 if await FindLeadsHandler._save_verified_candidate(
                                     session,

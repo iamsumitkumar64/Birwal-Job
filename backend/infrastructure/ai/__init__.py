@@ -4,6 +4,7 @@ from infrastructure.ai.gemini_client import (
     generate_structured,
     generate_text,
     is_ai_configured,
+    search_with_grounding,
 )
 from infrastructure.ai.pdf_chunker import chunk_text, extract_pdf_text, normalize_whitespace
 
@@ -16,4 +17,5 @@ __all__ = [
     "generate_text",
     "is_ai_configured",
     "normalize_whitespace",
+    "search_with_grounding",
 ]

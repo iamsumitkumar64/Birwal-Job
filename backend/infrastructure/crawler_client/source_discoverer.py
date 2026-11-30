@@ -144,7 +144,32 @@ class SourceDiscoverer:
                     return await cls._search_google_cse(q, fast_http)
                 return await cls._search_duckduckgo(q, fast_http)
 
-        batches = await asyncio.gather(*(_run_query(q, i) for i, q in enumerate(queries)), return_exceptions=True)
+        async def _run_gemini_grounding() -> list[dict]:
+            if not use_ai:
+                return []
+            from infrastructure.ai import is_ai_configured, search_with_grounding
+            if not is_ai_configured():
+                return []
+            prompt = (
+                f"Find 15 real tech companies and startup job pages currently hiring '{role}' in '{city}' "
+                f"that list public HR, careers, jobs, or recruiting contact emails on their website."
+            )
+            grounded = await search_with_grounding(prompt)
+            items: list[dict] = []
+            for g in grounded:
+                dom = g.get("domain") or ""
+                if g.get("url"):
+                    items.append({"url": g["url"], "domain": dom or urlparse(g["url"]).netloc.lower().removeprefix("www."), "source": "gemini_google_search"})
+                if dom and "." in dom and not any(b in dom for b in ("linkedin.com", "naukri.com", "indeed.com", "glassdoor.")):
+                    items.append({"url": f"https://{dom}/careers", "domain": dom, "source": "gemini_company_probe"})
+                    items.append({"url": f"https://{dom}/contact", "domain": dom, "source": "gemini_company_probe"})
+            return items
+
+        batches = await asyncio.gather(
+            _run_gemini_grounding(),
+            *(_run_query(q, i) for i, q in enumerate(queries)),
+            return_exceptions=True,
+        )
 
         discovered: list[dict] = []
         seen_urls: set[str] = set()
