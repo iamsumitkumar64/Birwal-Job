@@ -1,0 +1,420 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.setupBanner {
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.jobsBar {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jobsTopRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.jobsMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cronMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.cronMetaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.filterSelect {
+  min-width: 155px;
+}
+
+.cityFilterInput {
+  min-width: 150px;
+}
+
+.mobileCardsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.leadCard {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.leadCardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.leadCardEmailRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.leadCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.infiniteLoader {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+}
+
+.infiniteEnd {
+  display: block;
+  text-align: center;
+  padding: 12px;
+}
+
+.guideContent {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.guideSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guideList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guideRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.guideChipCol {
+  min-width: 118px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.findCard {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.findHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionLabel {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.findGrid {
+  display: grid;
+  grid-template-columns: 5fr 4fr 1.2fr 1.8fr;
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 900px) {
+  .findGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tableSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tableHeaderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tableTitleGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.sectionTitle {
+  font-weight: 600;
+}
+
+.actionGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filterBar {
+  padding: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 220px;
+}
+
+.filterTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.companyName {
+  font-weight: 500;
+}
+
+.monoEmail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  color: #0a0a0a;
+}
+
+.sourceLink {
+  font-size: 11px;
+  color: #525252;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sourceLink:hover {
+  color: #0a0a0a;
+}
+
+.roleCell {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emptyCell {
+  padding: 40px 16px;
+  text-align: center;
+}
+
+.paginationRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-top: 1px solid #e5e5e5;
+  background-color: #fafafa;
+}
+
+.drawerBody {
+  width: 600px;
+  max-width: 100vw;
+  height: 100%;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-y: auto;
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.drawerForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.gridThree {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.previewBox {
+  padding: 14px;
+  background-color: #fafafa;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+}
+
+.previewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.previewSubject {
+  padding: 8px 0;
+  font-size: 12px;
+}
+
+.previewHtml {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #404040;
+}
+
+.drawerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid #f5f5f5;
+}
+
+.drawerFooterRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 1024px) {
+  .findGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .jobsBar,
+  .findCard {
+    padding: 14px;
+  }
+
+  .cronMetaRow {
+    gap: 8px 12px;
+  }
+
+  .drawerBody {
+    width: 100vw;
+    padding: 16px;
+  }
+
+  .gridThree {
+    grid-template-columns: 1fr;
+  }
+
+  .searchInput,
+  .cityFilterInput,
+  .filterSelect {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .findGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .setupBanner,
+  .jobsTopRow,
+  .tableHeaderRow,
+  .drawerFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filterBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .searchInput,
+  .cityFilterInput,
+  .filterSelect {
+    width: 100%;
+    flex: none;
+  }
+
+  .filterTabs {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .actionGroup,
+  .drawerFooterRight {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .guideRow {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .roleCell {
+    max-width: 140px;
+  }
+
+  .emptyCell {
+    padding: 28px 12px;
+  }
+}
