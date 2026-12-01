@@ -1,5 +1,8 @@
+import asyncio
 import os
 import logging
+import smtplib
+from email.message import EmailMessage
 from pathlib import Path
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 from infrastructure.database.config.config import settings
@@ -17,12 +20,19 @@ class EmailClient:
         mail_port: int | None = None,
         mail_from_name: str | None = None,
     ):
-        username = mail_username or settings.MAIL_USERNAME
-        password = mail_password or settings.MAIL_PASSWORD
-        sender_from = mail_from or mail_username or settings.MAIL_FROM
-        server = mail_server or settings.MAIL_SERVER
-        port = mail_port or settings.MAIL_PORT
-        from_name = mail_from_name or settings.MAIL_FROM_NAME
+        username = (mail_username or settings.MAIL_USERNAME or "").strip()
+        password = (mail_password or settings.MAIL_PASSWORD or "").replace(" ", "").strip()
+        sender_from = (mail_from or mail_username or settings.MAIL_FROM or "").strip()
+        server = (mail_server or settings.MAIL_SERVER or "smtp.gmail.com").strip()
+        port = int(mail_port or settings.MAIL_PORT or 587)
+        from_name = (mail_from_name or settings.MAIL_FROM_NAME or "").strip()
+
+        self._username = username
+        self._password = password
+        self._sender_from = sender_from
+        self._server = server
+        self._port = port
+        self._from_name = from_name
 
         # Determine whether to use local Mailpit (for testing) or real SMTP (e.g. Gmail)
         if settings.USE_MAILPIT:
@@ -80,6 +90,45 @@ class EmailClient:
             await self.fastmail.send_message(message)
             return True
         except Exception as e:
+            if not settings.USE_MAILPIT and "unexpected eof" in str(e).lower():
+                logger.warning(f"FastMail EOF for {recipient_email}, retrying via smtplib STARTTLS...")
+                await asyncio.to_thread(
+                    self._send_via_smtplib,
+                    recipient_email,
+                    subject,
+                    formatted_body_html,
+                    attachments,
+                )
+                return True
             logger.error(f"Failed to deliver email to {recipient_email}: {e}")
             raise e
+
+    def _send_via_smtplib(
+        self,
+        recipient_email: str,
+        subject: str,
+        body_html: str,
+        attachments: list[str],
+    ) -> None:
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = f"{self._from_name} <{self._sender_from}>" if self._from_name else self._sender_from
+        msg["To"] = recipient_email
+        msg.set_content("Please view this email in an HTML-capable client.")
+        msg.add_alternative(body_html, subtype="html")
+        for att_path in attachments:
+            p = Path(att_path)
+            if p.exists():
+                msg.add_attachment(
+                    p.read_bytes(),
+                    maintype="application",
+                    subtype="pdf",
+                    filename=p.name,
+                )
+        with smtplib.SMTP(self._server, self._port, timeout=20) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.ehlo()
+            smtp.login(self._username, self._password)
+            smtp.send_message(msg)
 

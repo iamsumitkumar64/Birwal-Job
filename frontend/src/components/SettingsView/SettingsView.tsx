@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button, Chip, CircularProgress, LinearProgress, Paper, TextField, Typography } from '@mui/material';
+import { Button, Chip, CircularProgress, IconButton, InputAdornment, LinearProgress, Paper, TextField, Typography } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useSnackbar } from 'notistack';
 import { api, getToken } from '@/lib/api';
@@ -36,6 +37,7 @@ export function SettingsView() {
   const [linkedinUrl, setLinkedinUrl] = useState(user?.linkedin_url || '');
   const [smtpEmail, setSmtpEmail] = useState(user?.smtp_email || '');
   const [smtpPassword, setSmtpPassword] = useState('');
+  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
   const [jobPortals, setJobPortals] = useState<string[]>(() => parsePortals(user?.job_portals));
   const [saving, setSaving] = useState(false);
   const [resumeState, setResumeState] = useState<'idle' | 'uploading' | 'completed' | 'failed'>('idle');
@@ -48,7 +50,14 @@ export function SettingsView() {
     api.resumeRagStatus()
       .then((s) => setRagChunks(s.chunks_count))
       .catch(() => {});
-  }, []);
+    if (user?.has_smtp_password) {
+      api.getSmtpPassword()
+        .then((res) => {
+          if (res.smtp_password) setSmtpPassword(res.smtp_password);
+        })
+        .catch(() => {});
+    }
+  }, [user?.has_smtp_password]);
 
   const portfolioError = !isValidHttpUrl(portfolioUrl) ? 'Must start with http:// or https://' : '';
   const githubError = !isValidHttpUrl(githubUrl) ? 'Must start with http:// or https://' : '';
@@ -72,7 +81,6 @@ export function SettingsView() {
       };
       if (smtpPassword.trim()) payload.smtp_password = smtpPassword.trim();
       const updated = await api.updateProfile(payload);
-      setSmtpPassword('');
       setUser(updated);
       enqueueSnackbar('Settings saved securely.', { variant: 'success' });
     } catch (err) {
@@ -280,11 +288,27 @@ export function SettingsView() {
           />
           <TextField
             label={user?.has_smtp_password ? 'Gmail App Password (saved & encrypted)' : 'Gmail App Password'}
-            type="password"
+            type={showSmtpPassword ? 'text' : 'password'}
             size="small"
             value={smtpPassword}
             onChange={(e) => setSmtpPassword(e.target.value)}
             placeholder={user?.has_smtp_password ? '•••••••••••• (leave blank to keep)' : '16-character App Password'}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      size="small"
+                      aria-label={showSmtpPassword ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowSmtpPassword((prev) => !prev)}
+                      edge="end"
+                    >
+                      {showSmtpPassword ? <VisibilityOffOutlinedIcon fontSize="small" /> : <VisibilityOutlinedIcon fontSize="small" />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              },
+            }}
           />
         </div>
 

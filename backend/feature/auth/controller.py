@@ -9,7 +9,7 @@ from infrastructure.ai import is_ai_configured
 from infrastructure.database.config.config import get_async_session
 from infrastructure.repository.models import User
 from infrastructure.repository.vector_repo import VectorRepository
-from infrastructure.security.crypto import encrypt_secret
+from infrastructure.security.crypto import decrypt_secret, encrypt_secret
 from infrastructure.security.deps import get_current_user
 from infrastructure.security.jwt_token import create_access_token
 from infrastructure.security.password import hash_password, verify_password
@@ -50,6 +50,12 @@ async def login(body: LoginRequest, session: AsyncSession = Depends(get_async_se
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return UserResponse.from_user(current_user)
+
+
+@router.get("/smtp-password")
+async def get_smtp_password(current_user: User = Depends(get_current_user)):
+    decrypted = decrypt_secret(current_user.smtp_password) if current_user.smtp_password else ""
+    return {"smtp_password": decrypted}
 
 
 @router.post("/resume", response_model=UserResponse)

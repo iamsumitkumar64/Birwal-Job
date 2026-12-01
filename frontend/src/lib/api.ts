@@ -139,6 +139,7 @@ export const api = {
       body: JSON.stringify({ email, password, full_name }),
     }),
   me: () => request<User>('/auth/me'),
+  getSmtpPassword: () => request<{ smtp_password: string }>('/auth/smtp-password'),
   updateProfile: (payload: Record<string, unknown>) =>
     request<User>('/auth/profile', { method: 'PUT', body: JSON.stringify(payload) }),
   uploadResume: (file: File) => {
