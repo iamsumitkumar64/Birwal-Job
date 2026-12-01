@@ -76,3 +76,28 @@ async def test_discovered_source_never_fabricates_when_no_email_found():
         )
         assert added == 0
         mock_save.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_expand_inbox_requeues_cancelled_or_dead_outbox_rows():
+    from infrastructure.repository.models import HrContact, OutreachInbox
+    from infrastructure.repository.outbox_repo import OutboxRepository
+
+    uid = uuid.uuid4()
+    cid = uuid.uuid4()
+    inbox = OutreachInbox(id=uuid.uuid4(), user_id=uid, idempotency_key="k1", payload={})
+    fake_contact = HrContact(id=cid, company_id=uuid.uuid4(), email="hr@acme.io", role_title="Dev", is_verified=True)
+
+    contacts_result = MagicMock()
+    contacts_result.scalars.return_value.all.return_value = [fake_contact]
+    upsert_result = MagicMock(rowcount=1)
+
+    session = AsyncMock()
+    session.execute.side_effect = [contacts_result, upsert_result]
+
+    count = await OutboxRepository.expand_inbox_to_outbox(session, inbox)
+    assert count == 1
+    assert inbox.status == "EXPANDED"
+    compiled_sql = str(session.execute.call_args_list[1].args[0])
+    assert "ON CONFLICT" in compiled_sql.upper()
+    assert "DO UPDATE" in compiled_sql.upper()

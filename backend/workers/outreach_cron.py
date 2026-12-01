@@ -268,8 +268,8 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                     if active_user:
                         active_user.consecutive_failures += 1
                         if active_user.consecutive_failures >= 3:
-                            active_user.cooldown_until = datetime.now(timezone.utc) + timedelta(hours=2)
-                            active_user.circuit_breaker_reason = "3 consecutive invalid/bounced recipients; paused 2 hours"
+                            active_user.cooldown_until = datetime.now(timezone.utc) + timedelta(minutes=15)
+                            active_user.circuit_breaker_reason = "3 consecutive invalid/bounced recipients; paused 15 minutes"
                             await session.commit()
                             await publish_event(
                                 session,
@@ -385,8 +385,8 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                     if active_user:
                         active_user.consecutive_failures += 1
                         if active_user.consecutive_failures >= 3:
-                            active_user.cooldown_until = datetime.now(timezone.utc) + timedelta(hours=2)
-                            active_user.circuit_breaker_reason = "3 consecutive send/bounce failures; paused 2 hours"
+                            active_user.cooldown_until = datetime.now(timezone.utc) + timedelta(minutes=15)
+                            active_user.circuit_breaker_reason = "3 consecutive send/bounce failures; paused 15 minutes"
                             await session.commit()
                             await publish_event(
                                 session,

@@ -124,12 +124,23 @@ class OutboxRepository:
                 }
                 for contact in ordered_contacts
             ]
+            now = datetime.now(timezone.utc)
             for i in range(0, len(rows), 500):
                 chunk = rows[i : i + 500]
-                stmt = (
-                    pg_insert(EmailOutbox)
-                    .values(chunk)
-                    .on_conflict_do_nothing(constraint="uq_email_outbox_user_contact")
+                insert_stmt = pg_insert(EmailOutbox).values(chunk)
+                stmt = insert_stmt.on_conflict_do_update(
+                    constraint="uq_email_outbox_user_contact",
+                    set_={
+                        "inbox_id": insert_stmt.excluded.inbox_id,
+                        "recipient_email": insert_stmt.excluded.recipient_email,
+                        "status": "PENDING",
+                        "attempts": 0,
+                        "last_error": None,
+                        "locked_by": None,
+                        "locked_until": None,
+                        "next_retry_at": now,
+                    },
+                    where=EmailOutbox.status.in_(["CANCELLED", "DEAD"]),
                 )
                 res = await session.execute(stmt)
                 inserted_count += res.rowcount or 0
