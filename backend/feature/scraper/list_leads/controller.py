@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from infrastructure.database.config.config import get_async_session
 from infrastructure.repository.lead_repo import LeadRepository
-from infrastructure.repository.models import HrContact, User
+from infrastructure.repository.models import EmailOutbox, HrContact, SuppressedEmail, User
 from infrastructure.repository.suppression_repo import SuppressionRepository
 from infrastructure.security.deps import get_current_user
 
@@ -42,22 +42,67 @@ async def list_leads_endpoint(
         sort_order=sort_order,
         user_id=current_user.id,
     )
-    items = [
-        {
+    contact_ids = [l.id for l in leads]
+    emails_lower = [l.email.lower() for l in leads]
+
+    outbox_by_contact: dict[uuid.UUID, EmailOutbox] = {}
+    if contact_ids:
+        ob_rows = (
+            await session.execute(
+                select(EmailOutbox)
+                .where(EmailOutbox.contact_id.in_(contact_ids))
+                .order_by(EmailOutbox.created_at.desc())
+            )
+        ).scalars().all()
+        for ob in ob_rows:
+            outbox_by_contact.setdefault(ob.contact_id, ob)
+
+    suppression_by_email: dict[str, str] = {}
+    if emails_lower:
+        sup_rows = (
+            await session.execute(
+                select(SuppressedEmail).where(SuppressedEmail.email_or_domain.in_(emails_lower))
+            )
+        ).scalars().all()
+        for s_row in sup_rows:
+            suppression_by_email[s_row.email_or_domain.lower()] = s_row.reason
+
+    def _build_item(l: HrContact) -> dict:
+        ob = outbox_by_contact.get(l.id)
+        sup_reason = suppression_by_email.get(l.email.lower())
+        v_status = getattr(l, "verification_status", "EXTRACTED_MX_ONLY")
+
+        mail_status = l.send_log.status if l.send_log else "PENDING"
+        if not l.send_log and ob is not None:
+            if ob.status in ("PENDING", "LOCKED"):
+                mail_status = "QUEUED"
+            elif ob.status in ("DEAD", "CANCELLED") and ob.last_error:
+                mail_status = "FAILED"
+
+        status_reason = (
+            sup_reason
+            or (l.send_log.error_message if l.send_log and l.send_log.error_message else None)
+            or (ob.last_error if ob and ob.last_error else None)
+        )
+        if not status_reason and v_status == "BLOCKED":
+            status_reason = "Blocked by user or suppression rule"
+
+        return {
             "id": str(l.id),
             "company_name": l.company.name if l.company else "Unknown",
             "company_domain": l.company.domain if l.company else "",
             "city": l.company.city if l.company else None,
             "email": l.email,
-            "verification_status": getattr(l, "verification_status", "EXTRACTED_MX_ONLY"),
+            "verification_status": v_status,
             "confidence_score": getattr(l, "confidence_score", 75),
             "role_title": l.role_title,
             "source_url": l.source_url,
-            "mail_status": l.send_log.status if l.send_log else "PENDING",
+            "mail_status": mail_status,
             "mail_sent_at": l.send_log.sent_at if l.send_log else None,
+            "status_reason": status_reason,
         }
-        for l in leads
-    ]
+
+    items = [_build_item(l) for l in leads]
     return {"total": total, "page": page, "page_size": page_size, "total_pages": ceil(total / page_size) if total > 0 else 1, "leads": items}
 
 

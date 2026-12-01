@@ -114,10 +114,32 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                     logger.info(f"User {user_id} hit payload daily limit ({item_daily_limit}).")
                     break
 
-                sender_email = payload.get("sender_email") or (active_user.smtp_email if active_user else None) or settings.MAIL_USERNAME
-                sender_password = decrypt_secret(payload.get("sender_password_enc", "")) or (
+                sender_email = (payload.get("sender_email") or (active_user.smtp_email if active_user else None) or settings.MAIL_USERNAME or "").strip()
+                sender_password = (decrypt_secret(payload.get("sender_password_enc", "")) or (
                     decrypt_secret(active_user.smtp_password) if (active_user and active_user.smtp_password) else None
-                ) or settings.MAIL_PASSWORD
+                ) or settings.MAIL_PASSWORD or "").strip()
+
+                if not settings.USE_MAILPIT and (not sender_email or not sender_password or sender_password == "your_app_password_here"):
+                    cred_err = "SMTP credentials missing. Please add your Gmail address and App Password in Settings."
+                    await OutboxRepository.mark_outbox_retry_or_dead(
+                        session=session,
+                        outbox_id=item.id,
+                        contact_id=item.contact_id,
+                        user_id=user_id,
+                        recipient_email=item.recipient_email,
+                        subject_line="Outreach paused",
+                        resume_file_name="resume.pdf",
+                        error_message=cred_err,
+                        force_dead=True,
+                    )
+                    await publish_event(
+                        session,
+                        user_id,
+                        "outreach:failed",
+                        {"contact_id": str(item.contact_id), "email": item.recipient_email, "mail_status": "FAILED", "error": cred_err},
+                    )
+                    logger.warning(f"Stopping outreach tick for user={user_id}: {cred_err}")
+                    break
                 sender_name = payload.get("sender_name") or (active_user.full_name if active_user else None) or settings.SENDER_NAME
                 smtp_server = payload.get("smtp_server") or (active_user.smtp_host if active_user else None) or settings.MAIL_SERVER
                 smtp_port = int(payload.get("smtp_port") or (active_user.smtp_port if active_user else None) or settings.MAIL_PORT)
@@ -321,6 +343,11 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                 except Exception as exc:
                     failed_count += 1
                     err_txt = str(exc)
+                    err_lower = err_txt.lower()
+                    is_cred_error = any(
+                        tok in err_lower
+                        for tok in ("credentials", "authentication", "username and password", "535", "unexpected eof")
+                    )
                     if "550" in err_txt or "5.1.1" in err_txt or "User unknown" in err_txt:
                         await SuppressionRepository.add_suppression(session, item.recipient_email, reason=err_txt, source="smtp_bounce")
                     outcome = await OutboxRepository.mark_outbox_retry_or_dead(
@@ -332,7 +359,7 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                         subject_line=subject,
                         resume_file_name=resume_display_name,
                         error_message=err_txt,
-                        force_dead=False,
+                        force_dead=is_cred_error,
                     )
                     logger.error(f"✘ Failed sending to {item.recipient_email} (status={outcome}): {exc}")
                     if outcome == "DEAD":
@@ -349,8 +376,12 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                             "contact_id": str(item.contact_id),
                             "email": item.recipient_email,
                             "mail_status": "FAILED" if outcome == "DEAD" else "PENDING",
+                            "error": err_txt,
                         },
                     )
+                    if is_cred_error:
+                        logger.warning(f"Credential/SMTP connection error for user={user_id}; not tripping cooldown: {err_txt}")
+                        break
                     if active_user:
                         active_user.consecutive_failures += 1
                         if active_user.consecutive_failures >= 3:

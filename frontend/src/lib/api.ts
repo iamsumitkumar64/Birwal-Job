@@ -32,6 +32,7 @@ export interface Lead {
   source_url: string | null;
   mail_status: string;
   mail_sent_at: string | null;
+  status_reason?: string | null;
 }
 
 export interface EmailTemplate {

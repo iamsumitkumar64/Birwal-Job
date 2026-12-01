@@ -82,7 +82,7 @@ class LeadRepository:
         sort_order: str = "desc",
         user_id: uuid.UUID | None = None,
     ) -> tuple[int, list[HrContact]]:
-        from infrastructure.repository.models import Company, EmailSendLog
+        from infrastructure.repository.models import Company, EmailOutbox, EmailSendLog
         from sqlalchemy import and_
 
         count_stmt = (
@@ -124,12 +124,25 @@ class LeadRepository:
             if st == "SENT":
                 conditions.append(EmailSendLog.status == "SENT")
             elif st == "FAILED":
-                conditions.append(EmailSendLog.status == "FAILED")
+                failed_outbox_ids = select(EmailOutbox.contact_id).where(
+                    EmailOutbox.last_error.is_not(None),
+                    EmailOutbox.status.in_(["DEAD", "CANCELLED"]),
+                )
+                conditions.append((EmailSendLog.status == "FAILED") | (HrContact.id.in_(failed_outbox_ids)))
             elif st == "BOUNCED":
                 conditions.append((EmailSendLog.status == "BOUNCED") | (HrContact.verification_status == "BOUNCED"))
-            elif st in ("PENDING", "NOT_SENT"):
+            elif st in ("BLOCKED", "SUPPRESSED"):
+                conditions.append((HrContact.verification_status == "BLOCKED") | (HrContact.is_verified.is_(False)))
+            elif st in ("QUEUED", "IN_PROGRESS"):
+                queued_outbox_ids = select(EmailOutbox.contact_id).where(
+                    EmailOutbox.status.in_(["PENDING", "LOCKED"]),
+                )
+                conditions.append((EmailSendLog.status == "IN_PROGRESS") | (HrContact.id.in_(queued_outbox_ids)))
+            elif st in ("READY", "PENDING_INBOX", "PENDING", "NOT_SENT"):
                 conditions.append(
-                    (EmailSendLog.id == None) | (EmailSendLog.status == "PENDING")
+                    ((EmailSendLog.id.is_(None)) | (EmailSendLog.status == "PENDING"))
+                    & (HrContact.verification_status.notin_(["BLOCKED", "BOUNCED", "INVALID_MAILBOX"]))
+                    & (HrContact.is_verified.is_(True))
                 )
 
         if verification_status and verification_status.upper() != "ALL":

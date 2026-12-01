@@ -25,7 +25,7 @@ type SortDir = 'asc' | 'desc';
 const MAIL_STATUS_TABS = [
   { label: 'All', value: 'ALL' },
   { label: 'Ready', value: 'pending_inbox' },
-  { label: 'Queued', value: 'pending' },
+  { label: 'Queued', value: 'queued' },
   { label: 'Sent', value: 'sent' },
   { label: 'Bounced', value: 'bounced' },
   { label: 'Failed', value: 'failed' },
@@ -34,17 +34,23 @@ const MAIL_STATUS_TABS = [
 
 const VERIFY_OPTIONS = [
   { label: 'All Checks', value: 'ALL' },
-  { label: 'Valid', value: 'valid' },
-  { label: 'Catch-all', value: 'catch_all' },
-  { label: 'Unknown', value: 'unknown' },
-  { label: 'Invalid', value: 'invalid' },
-  { label: 'Unverified', value: 'unverified' },
+  { label: 'Verified Mailbox', value: 'VERIFIED_MAILBOX' },
+  { label: 'Catch-all', value: 'CATCH_ALL' },
+  { label: 'MX Verified', value: 'EXTRACTED_MX_ONLY' },
+  { label: 'Blocked', value: 'BLOCKED' },
+  { label: 'Bounced', value: 'BOUNCED' },
+  { label: 'Invalid', value: 'INVALID_MAILBOX' },
 ];
 
-function statusChip(status: string) {
+function statusChip(status: string, verificationStatus?: string) {
+  if (verificationStatus === 'BLOCKED') {
+    return <Chip size="small" label="Blocked" color="default" variant="outlined" />;
+  }
+  const key = status.toLowerCase();
   const map: Record<string, { label: string; color: 'default' | 'success' | 'warning' | 'error' | 'info' | 'primary' }> = {
     pending_inbox: { label: 'Ready', color: 'info' },
-    pending: { label: 'Queued', color: 'warning' },
+    pending: { label: 'Ready', color: 'info' },
+    queued: { label: 'Queued', color: 'warning' },
     in_progress: { label: 'Sending…', color: 'warning' },
     sent: { label: 'Sent', color: 'success' },
     bounced: { label: 'Bounced', color: 'error' },
@@ -52,19 +58,23 @@ function statusChip(status: string) {
     suppressed: { label: 'Blocked', color: 'default' },
     cancelled: { label: 'Cancelled', color: 'default' },
   };
-  const cfg = map[status] ?? { label: status, color: 'default' };
+  const cfg = map[key] ?? { label: status, color: 'default' };
   return <Chip size="small" label={cfg.label} color={cfg.color} variant="outlined" />;
 }
 
 function verifyChip(v: string) {
+  const key = v.toUpperCase();
   const map: Record<string, { label: string; color: 'default' | 'success' | 'warning' | 'error' | 'info' }> = {
-    valid: { label: 'Valid ✓', color: 'success' },
-    catch_all: { label: 'Catch-all', color: 'warning' },
-    unknown: { label: 'Unknown', color: 'default' },
-    invalid: { label: 'Invalid', color: 'error' },
-    unverified: { label: 'Unverified', color: 'info' },
+    VERIFIED_MAILBOX: { label: 'Verified ✓', color: 'success' },
+    VALID: { label: 'Verified ✓', color: 'success' },
+    CATCH_ALL: { label: 'Catch-all', color: 'warning' },
+    EXTRACTED_MX_ONLY: { label: 'MX Verified', color: 'info' },
+    BLOCKED: { label: 'Blocked', color: 'default' },
+    BOUNCED: { label: 'Bounced', color: 'error' },
+    INVALID_MAILBOX: { label: 'Invalid', color: 'error' },
+    UNVERIFIED: { label: 'Unverified', color: 'default' },
   };
-  const cfg = map[v] ?? { label: v, color: 'default' };
+  const cfg = map[key] ?? { label: v, color: 'default' };
   return <Chip size="small" label={cfg.label} color={cfg.color} variant="filled" />;
 }
 
@@ -393,12 +403,32 @@ export function LeadsView() {
                       <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{lead.email}</TableCell>
                       <TableCell>{lead.city ?? '—'}</TableCell>
                       <TableCell>{verifyChip(lead.verification_status)}</TableCell>
-                      <TableCell>{statusChip(lead.mail_status)}</TableCell>
+                      <TableCell>
+                        {statusChip(lead.mail_status, lead.verification_status)}
+                        {lead.status_reason && (
+                          <Tooltip title={lead.status_reason}>
+                            <Typography
+                              variant="caption"
+                              color="error"
+                              sx={{
+                                display: 'block',
+                                mt: 0.4,
+                                maxWidth: 230,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {lead.status_reason}
+                            </Typography>
+                          </Tooltip>
+                        )}
+                      </TableCell>
                       <TableCell sx={{ fontSize: '0.75rem', color: '#6b7280' }}>
                         {lead.mail_sent_at ? new Date(lead.mail_sent_at).toLocaleString() : '—'}
                       </TableCell>
                       <TableCell align="right">
-                        {lead.mail_status !== 'suppressed' && (
+                        {lead.verification_status !== 'BLOCKED' && lead.mail_status !== 'suppressed' && (
                           <Tooltip title="Block this lead">
                             <IconButton size="small" color="error" onClick={() => setBlockTarget(lead)}>
                               <BlockIcon fontSize="small" />
@@ -459,15 +489,20 @@ function LeadCard({ lead, onBlock }: { lead: Lead; onBlock: () => void }) {
         </div>
         <div className={styles.leadCardChips}>
           {verifyChip(lead.verification_status)}
-          {statusChip(lead.mail_status)}
+          {statusChip(lead.mail_status, lead.verification_status)}
         </div>
       </div>
       <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.78rem', mt: 0.5 }}>
         {lead.email}
       </Typography>
+      {lead.status_reason && (
+        <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.25 }}>
+          Reason: {lead.status_reason}
+        </Typography>
+      )}
       <div className={styles.leadCardBottom}>
         <Typography variant="caption" color="text.secondary">{lead.city ?? '—'}</Typography>
-        {lead.mail_status !== 'suppressed' && (
+        {lead.verification_status !== 'BLOCKED' && lead.mail_status !== 'suppressed' && (
           <IconButton size="small" color="error" onClick={onBlock} aria-label="Block lead">
             <BlockIcon fontSize="small" />
           </IconButton>

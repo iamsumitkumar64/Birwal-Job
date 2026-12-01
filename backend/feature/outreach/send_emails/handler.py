@@ -98,9 +98,15 @@ class SendEmailsHandler:
         ).strip()
 
         if not settings.USE_MAILPIT:
-            if not sender_email or not sender_password or sender_password == "your_app_password_here":
+            if (
+                not sender_email
+                or "@" not in sender_email
+                or sender_email in {"your_email@gmail.com", "you@gmail.com"}
+                or not sender_password
+                or sender_password == "your_app_password_here"
+            ):
                 raise ValueError(
-                    "SMTP credentials missing. Please provide your Sender Email and App Password in Outreach settings to dispatch emails."
+                    "SMTP credentials missing. Please add your Gmail address and 16-character App Password in Settings before starting outreach."
                 )
 
         payload = {
