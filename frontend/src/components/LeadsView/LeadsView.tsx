@@ -12,6 +12,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import BlockIcon from '@mui/icons-material/Block';
 import DownloadIcon from '@mui/icons-material/Download';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import InfiniteScroll from 'react-infinite-scroll-component';
 import { api, getToken, Lead } from '@/lib/api';
@@ -105,6 +106,13 @@ export function LeadsView() {
 
   const [blockTarget, setBlockTarget] = useState<Lead | null>(null);
   const [blocking, setBlocking] = useState(false);
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [importTab, setImportTab] = useState<'file' | 'paste'>('file');
+  const [importFiles, setImportFiles] = useState<File[]>([]);
+  const [pasteText, setPasteText] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<string | null>(null);
 
   useEffect(() => {
     function check() { setIsMobile(window.innerWidth <= 768); }
@@ -233,6 +241,59 @@ export function LeadsView() {
     window.open(url, '_blank', 'noopener');
   }
 
+  async function handleImportSubmit() {
+    setImporting(true);
+    setImportResult(null);
+    try {
+      let imported = 0;
+      let skipped = 0;
+      let invalid = 0;
+      if (importTab === 'file') {
+        if (importFiles.length === 0) return;
+        for (const f of importFiles) {
+          const res = await api.importExcel(f);
+          imported += res.imported_count;
+          skipped += res.skipped_existing_count;
+          invalid += res.invalid_count;
+        }
+      } else {
+        const tokens = pasteText
+          .split(/[\n,;]+/)
+          .map(s => s.trim())
+          .filter(s => s.includes('@'));
+        if (tokens.length === 0) {
+          enqueueSnackbar('Paste at least one valid email address.', { variant: 'warning' });
+          setImporting(false);
+          return;
+        }
+        const items = tokens.map(em => {
+          const email = em.toLowerCase();
+          const dom = email.split('@')[1] || 'company.com';
+          const comp = dom.split('.')[0].replace(/[-_]/g, ' ');
+          return {
+            company_name: comp.charAt(0).toUpperCase() + comp.slice(1),
+            email,
+          };
+        });
+        const res = await api.seedLeads(items);
+        imported = res.imported_count;
+        skipped = res.skipped_existing_count;
+        invalid = res.invalid_count;
+      }
+      const summary = `Imported ${imported} new lead(s), skipped ${skipped} existing${invalid > 0 ? `, ${invalid} invalid` : ''}.`;
+      setImportResult(summary);
+      enqueueSnackbar(summary, { variant: 'success' });
+      setImportFiles([]);
+      setPasteText('');
+      if (!isMobile) fetchLeads();
+      else fetchMobilePage1();
+    } catch (err) {
+      enqueueSnackbar(err instanceof Error ? err.message : 'Import failed', { variant: 'error' });
+    } finally {
+      setImporting(false);
+    }
+  }
+
   function clearFilters() {
     setQ('');
     setCity('');
@@ -260,6 +321,9 @@ export function LeadsView() {
               <RefreshIcon fontSize="small" />
             </IconButton>
           </Tooltip>
+          <Button size="small" startIcon={<UploadFileIcon />} onClick={() => { setImportResult(null); setImportOpen(true); }} variant="outlined">
+            Import
+          </Button>
           <Button size="small" startIcon={<DownloadIcon />} onClick={handleExport} variant="outlined">
             Export CSV
           </Button>
@@ -472,6 +536,71 @@ export function LeadsView() {
             onClick={handleBlock}
           >
             {blocking ? 'Blocking…' : 'Block'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={importOpen} onClose={() => !importing && setImportOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Import Email Batches</DialogTitle>
+        <DialogContent>
+          <Tabs
+            value={importTab}
+            onChange={(_, v: 'file' | 'paste') => setImportTab(v)}
+            sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}
+          >
+            <Tab value="file" label="Upload Excel / CSV" sx={{ textTransform: 'none' }} />
+            <Tab value="paste" label="Paste Emails" sx={{ textTransform: 'none' }} />
+          </Tabs>
+
+          {importTab === 'file' ? (
+            <div>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                Select one or multiple <code>.xlsx</code>, <code>.xls</code>, or <code>.csv</code> batch files. Existing emails are automatically skipped.
+              </Typography>
+              <Button component="label" variant="outlined" startIcon={<UploadFileIcon />}>
+                {importFiles.length > 0 ? `${importFiles.length} file(s) selected` : 'Choose Batch File(s)'}
+                <input
+                  type="file"
+                  hidden
+                  multiple
+                  accept=".xlsx,.xls,.csv"
+                  onChange={e => setImportFiles(Array.from(e.target.files ?? []))}
+                />
+              </Button>
+              {importFiles.length > 0 && (
+                <Typography variant="caption" sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>
+                  {importFiles.map(f => f.name).join(', ')}
+                </Typography>
+              )}
+            </div>
+          ) : (
+            <TextField
+              multiline
+              rows={6}
+              fullWidth
+              size="small"
+              label="Emails (one per line or comma-separated)"
+              placeholder={'hr@company1.com\ncareers@company2.io'}
+              value={pasteText}
+              onChange={e => setPasteText(e.target.value)}
+            />
+          )}
+
+          {importResult && (
+            <Alert severity="success" sx={{ mt: 2 }}>
+              {importResult}
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setImportOpen(false)} disabled={importing}>Close</Button>
+          <Button
+            variant="contained"
+            disabled={importing || (importTab === 'file' ? importFiles.length === 0 : !pasteText.trim())}
+            startIcon={importing ? <CircularProgress size={14} color="inherit" /> : <UploadFileIcon />}
+            onClick={handleImportSubmit}
+          >
+            {importing ? 'Importing…' : 'Import Leads'}
           </Button>
         </DialogActions>
       </Dialog>

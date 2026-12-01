@@ -43,6 +43,14 @@ export interface EmailTemplate {
   is_default: boolean;
 }
 
+export interface ImportLeadsResponse {
+  imported_count: number;
+  skipped_existing_count: number;
+  invalid_count: number;
+  total_rows: number;
+  message: string;
+}
+
 export interface CronWorkerStatus {
   worker_name: string;
   worker_id?: string | null;
@@ -200,5 +208,15 @@ export const api = {
     request<{ cancelled_count: number; message: string }>('/outreach/cancel', { method: 'POST' }),
   syncBounces: () =>
     request<{ bounced_addresses_found: number; bounced_emails: string[] }>('/outreach/sync-bounces', { method: 'POST' }),
+  importExcel: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<ImportLeadsResponse>('/scraper/import-excel', { method: 'POST', body: fd });
+  },
+  seedLeads: (leads: Array<{ company_name: string; email: string; role_title?: string; city?: string }>) =>
+    request<ImportLeadsResponse>('/scraper/seed-leads', {
+      method: 'POST',
+      body: JSON.stringify({ leads }),
+    }),
   exportCsvUrl: () => '/backend/scraper/leads/export',
 };
