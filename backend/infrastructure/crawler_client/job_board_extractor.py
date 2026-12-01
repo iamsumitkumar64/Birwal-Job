@@ -117,3 +117,37 @@ class JobBoardExtractor:
                     continue
             filtered.append(em)
         return EmailExtractor.filter_and_rank_hr_emails(filtered, page_is_hiring=True)
+
+    @staticmethod
+    async def resolve_ats_company_domain(page_url: str, fast_http) -> str:
+        """If page_url is a public ATS board (Greenhouse/Lever/Ashby), query its public API
+        or HTML metadata to discover the company's real website domain."""
+        parsed = urlparse(page_url)
+        host = parsed.netloc.lower().removeprefix("www.")
+        parts = [p for p in parsed.path.split("/") if p]
+        if not parts:
+            return ""
+        slug = parts[0]
+        try:
+            client = await fast_http.get_client()
+            if "greenhouse.io" in host:
+                res = await client.get(f"https://boards-api.greenhouse.io/v1/boards/{slug}", timeout=4.0)
+                if res.status_code == 200:
+                    comp_url = res.json().get("company_url") or ""
+                    if comp_url:
+                        return urlparse(comp_url).netloc.lower().removeprefix("www.")
+            elif "lever.co" in host:
+                res = await client.get(f"https://api.lever.co/v0/postings/{slug}?limit=1", timeout=4.0)
+                if res.status_code == 200 and isinstance(res.json(), list) and res.json():
+                    comp_url = res.json()[0].get("hostedUrl") or ""
+                    # Lever doesn't always return company domain in postings, fallback to slug guess? No, never guess!
+                    return ""
+            elif "ashbyhq.com" in host:
+                res = await client.get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}", timeout=4.0)
+                if res.status_code == 200:
+                    comp_url = res.json().get("organization", {}).get("websiteUrl") or ""
+                    if comp_url:
+                        return urlparse(comp_url).netloc.lower().removeprefix("www.")
+        except Exception:
+            pass
+        return ""

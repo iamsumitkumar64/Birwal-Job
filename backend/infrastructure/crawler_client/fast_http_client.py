@@ -105,24 +105,49 @@ class FastHttpClient:
                     pass
         return False
 
-    async def fetch_page(self, url: str, timeout: float = 4.0) -> tuple[int, str, str]:
+    async def fetch_page_final(self, url: str, timeout: float = 4.0) -> tuple[int, str, str, str]:
+        """Fetch a page and return (status, title, html, final_resolved_url)."""
         ok, reason = validate_external_url(url)
         if not ok:
             logger.warning(f"Blocked unsafe URL '{url}': {reason}")
-            return 403, "", ""
+            return 403, "", "", url
         client = await self.get_client()
         try:
             res = await client.get(url, timeout=timeout)
-            ok_final, _ = validate_external_url(str(res.url))
+            final_url = str(res.url)
+            ok_final, _ = validate_external_url(final_url)
             if not ok_final:
-                return 403, "", ""
+                return 403, "", "", final_url
             if res.status_code == 200:
                 soup = BeautifulSoup(res.text, "html.parser")
                 title = soup.title.string.strip() if soup.title and soup.title.string else ""
-                return 200, title, res.text
-            return res.status_code, "", ""
+                return 200, title, res.text, final_url
+            return res.status_code, "", "", final_url
         except Exception:
-            return 500, "", ""
+            return 500, "", "", url
+
+    async def resolve_redirect_url(self, url: str, timeout: float = 4.0) -> str:
+        """Resolve a redirect URL (e.g., vertexaisearch) to its real destination URL."""
+        ok, _ = validate_external_url(url)
+        if not ok:
+            return url
+        client = await self.get_client()
+        try:
+            res = await client.head(url, timeout=timeout)
+            final_url = str(res.url)
+            if final_url and "vertexaisearch.cloud.google.com" not in final_url:
+                ok_final, _ = validate_external_url(final_url)
+                return final_url if ok_final else url
+            res_get = await client.get(url, timeout=timeout)
+            final_get = str(res_get.url)
+            ok_final, _ = validate_external_url(final_get)
+            return final_get if ok_final else url
+        except Exception:
+            return url
+
+    async def fetch_page(self, url: str, timeout: float = 4.0) -> tuple[int, str, str]:
+        status_code, title, html, _ = await self.fetch_page_final(url, timeout=timeout)
+        return status_code, title, html
 
     async def search_linkedin_jobs(self, role: str, city: str, start: int = 0, days_old: int = 7) -> list[dict]:
         client = await self.get_client()

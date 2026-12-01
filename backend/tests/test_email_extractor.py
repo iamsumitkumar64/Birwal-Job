@@ -111,3 +111,17 @@ async def test_port25_blocked_cache_skips_repeat_sockets():
         assert "cached" in reason2.lower()
         assert smtp_mock.call_count == 1
     ee_mod._port25_blocked_until = 0.0
+
+
+@pytest.mark.asyncio
+async def test_extract_hr_emails_with_llm_obfuscated_and_no_fabrication():
+    from pydantic import BaseModel
+
+    class _FakeResp(BaseModel):
+        emails: list[str] = ["hr@acme.io", "invented@fake.com", "marketing@acme.io"]
+
+    html = "<html><body><p>Hiring engineers! Send CV to hr [at] acme [dot] io</p></body></html>"
+    with patch("infrastructure.ai.is_ai_configured", return_value=True), \
+         patch("infrastructure.ai.generate_structured", return_value=_FakeResp()):
+        results = await EmailExtractor.extract_hr_emails_with_llm(html)
+    assert results == [("hr@acme.io", 100)]

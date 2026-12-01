@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     SERPER_API_KEY: str = ""
     GOOGLE_CSE_KEY: str = ""
     GOOGLE_CSE_CX: str = ""
+    SEARXNG_URL: str = ""
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"

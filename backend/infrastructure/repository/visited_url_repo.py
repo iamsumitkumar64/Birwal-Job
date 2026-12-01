@@ -80,6 +80,24 @@ class VisitedUrlRepository:
         return visited
 
     @staticmethod
+    async def filter_unvisited(session: AsyncSession, urls: list[str]) -> list[str]:
+        """Batch-check a list of URLs against in-memory cache and PostgreSQL in 1 query."""
+        if not urls:
+            return []
+        candidates: list[tuple[str, str]] = []
+        for u in urls:
+            h = compute_url_hash(u)
+            if h not in VisitedUrlRepository._in_memory_seen_hashes:
+                candidates.append((u, h))
+        if not candidates:
+            return []
+        hashes = [h for _, h in candidates]
+        stmt = select(VisitedUrl.url_hash).where(VisitedUrl.url_hash.in_(hashes))
+        existing_hashes = set((await session.execute(stmt)).scalars().all())
+        VisitedUrlRepository._in_memory_seen_hashes.update(existing_hashes)
+        return [u for u, h in candidates if h not in existing_hashes]
+
+    @staticmethod
     async def is_domain_visited(session: AsyncSession, domain: str) -> bool:
         """Check if any URL belonging to this domain has already been explored."""
         clean_domain = domain.lower().replace("www.", "")

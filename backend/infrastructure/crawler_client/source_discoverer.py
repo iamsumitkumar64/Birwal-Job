@@ -14,6 +14,8 @@ NOISE_DOMAINS = {
     "x.com", "wikipedia.org", "pinterest.com", "reddit.com", "quora.com",
     "medium.com", "tiktok.com", "github.com", "stackoverflow.com",
     "duckduckgo.com", "google.com", "bing.com",
+    "merriam-webster.com", "dictionary.cambridge.org", "thefreedictionary.com",
+    "shabdkosh.com", "linkedin.com", "indeed.com", "glassdoor.com", "glassdoor.co.in",
 }
 
 _SEARCH_CACHE: dict[tuple[str, str], tuple[float, list[dict]]] = {}
@@ -83,12 +85,17 @@ class SourceDiscoverer:
     @staticmethod
     def build_queries(role: str, city: str, preferred_portals: list[str] | None = None) -> list[str]:
         portals = preferred_portals or DEFAULT_PORTALS
-        site_queries = [f'site:{p} "{role}" "{city}"' for p in portals[:4]]
+        site_queries = [f'site:{p} "{role}" "{city}"' for p in portals[:3]]
+        ats_queries = [
+            f'site:boards.greenhouse.io "{role}" "{city}"',
+            f'site:jobs.lever.co "{role}" "{city}"',
+            f'site:jobs.ashbyhq.com "{role}" "{city}"',
+        ]
         return [
             f'"{role}" "{city}" ("hr@" OR "careers@" OR "jobs@" OR "talent@")',
-            f'"{role}" hiring "{city}" ("apply@" OR "founders@" OR "mailto:")',
-            f'"{role}" "{city}" jobs apply email',
-        ] + site_queries
+            f'"{role}" hiring "{city}" ("apply@" OR "founders@" OR "recruiting@")',
+            f'inurl:careers "{role}" "{city}" "@"',
+        ] + ats_queries + site_queries
 
     @staticmethod
     async def expand_queries_with_llm(role: str, city: str) -> list[str]:
@@ -129,7 +136,7 @@ class SourceDiscoverer:
             return cached[1][:max_results]
 
         queries = cls.build_queries(role, city, preferred_portals=portals)
-        if use_ai:
+        if use_ai and (settings.SERPER_API_KEY or (settings.GOOGLE_CSE_KEY and settings.GOOGLE_CSE_CX)):
             extra_queries = await cls.expand_queries_with_llm(role, city)
             queries = queries + [q for q in extra_queries if q not in queries]
         sem = asyncio.Semaphore(3)
@@ -137,36 +144,18 @@ class SourceDiscoverer:
         async def _run_query(q: str, idx: int) -> list[dict]:
             async with sem:
                 if idx > 0:
-                    await asyncio.sleep(0.25 * (idx % 3))
+                    await asyncio.sleep(0.2 * (idx % 3))
+                if settings.SEARXNG_URL:
+                    sx_res = await cls._search_searxng(q, fast_http)
+                    if sx_res:
+                        return sx_res
                 if settings.SERPER_API_KEY:
                     return await cls._search_serper(q, fast_http)
                 if settings.GOOGLE_CSE_KEY and settings.GOOGLE_CSE_CX:
                     return await cls._search_google_cse(q, fast_http)
                 return await cls._search_duckduckgo(q, fast_http)
 
-        async def _run_gemini_grounding() -> list[dict]:
-            if not use_ai:
-                return []
-            from infrastructure.ai import is_ai_configured, search_with_grounding
-            if not is_ai_configured():
-                return []
-            prompt = (
-                f"Find 15 real tech companies and startup job pages currently hiring '{role}' in '{city}' "
-                f"that list public HR, careers, jobs, or recruiting contact emails on their website."
-            )
-            grounded = await search_with_grounding(prompt)
-            items: list[dict] = []
-            for g in grounded:
-                dom = g.get("domain") or ""
-                if g.get("url"):
-                    items.append({"url": g["url"], "domain": dom or urlparse(g["url"]).netloc.lower().removeprefix("www."), "source": "gemini_google_search"})
-                if dom and "." in dom and not any(b in dom for b in ("linkedin.com", "naukri.com", "indeed.com", "glassdoor.")):
-                    items.append({"url": f"https://{dom}/careers", "domain": dom, "source": "gemini_company_probe"})
-                    items.append({"url": f"https://{dom}/contact", "domain": dom, "source": "gemini_company_probe"})
-            return items
-
         batches = await asyncio.gather(
-            _run_gemini_grounding(),
             *(_run_query(q, i) for i, q in enumerate(queries)),
             return_exceptions=True,
         )
@@ -186,6 +175,100 @@ class SourceDiscoverer:
                 break
         _SEARCH_CACHE[cache_key] = (time.time(), discovered)
         return discovered
+
+    @classmethod
+    async def discover_city_with_gemini(
+        cls,
+        roles: list[str],
+        city: str,
+        fast_http: FastHttpClient,
+        max_results: int = 35,
+    ) -> list[dict]:
+        """Run a single Gemini Google Search Grounding call per city covering all roles,
+        then resolve vertexaisearch redirects to their real destination domains."""
+        from infrastructure.ai import is_ai_configured, search_with_grounding
+
+        if not is_ai_configured():
+            return []
+
+        roles_str = ", ".join(roles[:5])
+        prompt = (
+            f"Find 20 real tech companies, startups, and ATS job boards currently hiring {roles_str} "
+            f"in {city} that publish public HR, careers, jobs, or recruiting email addresses "
+            f"(like hr@, careers@, jobs@, talent@) on their career or contact pages."
+        )
+        grounded = await search_with_grounding(prompt)
+        if not grounded:
+            return []
+
+        resolve_sem = asyncio.Semaphore(8)
+
+        async def _resolve_item(g: dict) -> dict | None:
+            raw_url = g.get("url") or ""
+            if not raw_url:
+                return None
+            async with resolve_sem:
+                final_url = await fast_http.resolve_redirect_url(raw_url, timeout=4.0)
+            dom = urllib.parse.urlparse(final_url).netloc.lower().removeprefix("www.") or g.get("domain") or ""
+            if not dom or "vertexaisearch.cloud.google.com" in dom:
+                dom = g.get("domain") or ""
+            if not dom:
+                return None
+            return {"url": final_url, "domain": dom, "source": "gemini_google_search"}
+
+        resolved = await asyncio.gather(*(_resolve_item(g) for g in grounded[:25]), return_exceptions=True)
+
+        items: list[dict] = []
+        seen_urls: set[str] = set()
+        probed_domains: set[str] = set()
+        for r in resolved:
+            if not isinstance(r, dict):
+                continue
+            url = r["url"]
+            dom = r["domain"]
+            if url not in seen_urls:
+                seen_urls.add(url)
+                items.append(r)
+            if (
+                dom
+                and "." in dom
+                and dom not in probed_domains
+                and not any(b in dom for b in ("linkedin.com", "naukri.com", "indeed.com", "glassdoor.", "vertexaisearch."))
+            ):
+                probed_domains.add(dom)
+                for path in ("/careers", "/jobs", "/contact"):
+                    probe_u = f"https://{dom}{path}"
+                    if probe_u not in seen_urls:
+                        seen_urls.add(probe_u)
+                        items.append({"url": probe_u, "domain": dom, "source": "gemini_company_probe"})
+            if len(items) >= max_results:
+                break
+        return items[:max_results]
+
+    @staticmethod
+    async def _search_searxng(query: str, fast_http: FastHttpClient) -> list[dict]:
+        base = (settings.SEARXNG_URL or "").strip().rstrip("/")
+        if not base:
+            return []
+        try:
+            client = await fast_http.get_client()
+            res = await client.get(
+                f"{base}/search",
+                params={"q": query, "format": "json", "language": "en"},
+                timeout=8.0,
+            )
+            if res.status_code != 200:
+                return []
+            out = []
+            for item in res.json().get("results", []):
+                u = item.get("url", "")
+                ok, _ = validate_external_url(u)
+                dom = _extract_domain(u)
+                if ok and dom and not any(dom == nd or dom.endswith("." + nd) for nd in NOISE_DOMAINS):
+                    out.append({"url": u, "domain": dom, "source": "searxng"})
+            return out
+        except Exception:
+            return []
 
     @staticmethod
     async def _search_duckduckgo(query: str, fast_http: FastHttpClient) -> list[dict]:

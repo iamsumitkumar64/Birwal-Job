@@ -165,6 +165,42 @@ class FindLeadsHandler:
         return False
 
     @staticmethod
+    def _looks_like_spa_or_empty(html: str) -> bool:
+        if not html or len(html) < 200:
+            return True
+        if EmailExtractor.extract_emails(html):
+            return False
+        lower = html.lower()
+        if any(marker in lower for marker in ("__next_data__", 'id="root"', 'id="app"', "data-reactroot")):
+            return True
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(html, "html.parser")
+        for tag in soup(["script", "style", "noscript", "svg"]):
+            tag.decompose()
+        visible = " ".join(soup.get_text(" ", strip=True).split())
+        return len(visible) < 400
+
+    @staticmethod
+    def _extract_company_url_from_description(description: str) -> str:
+        if not description or "href=" not in description.lower():
+            return ""
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(description, "html.parser")
+        skip_hosts = (
+            "linkedin.com", "twitter.com", "x.com", "facebook.com", "instagram.com",
+            "youtube.com", "github.com", "remotive.com", "himalayas.app", "arbeitnow.com",
+            "jobicy.com", "remoteok.com", "weworkremotely.com", *ATS_HOSTS,
+        )
+        for a_tag in soup.find_all("a", href=True):
+            href = str(a_tag["href"]).strip()
+            if not href.startswith(("http://", "https://")):
+                continue
+            dom = urlparse(href).netloc.lower().removeprefix("www.")
+            if dom and not any(s in dom for s in skip_hosts):
+                return f"https://{dom}"
+        return ""
+
+    @staticmethod
     async def _process_discovered_source(
         session: AsyncSession,
         source_url: str,
@@ -174,16 +210,33 @@ class FindLeadsHandler:
         fast_http: FastHttpClient,
         crawler: PlaywrightCrawler | None,
         user_id: uuid.UUID | None,
-        prefetched: tuple[int, str, str] | None = None,
+        prefetched: tuple[int, str, str] | tuple[int, str, str, str] | None = None,
+        use_ai: bool = True,
     ) -> int:
         if prefetched is not None:
-            st, _, html = prefetched
+            if len(prefetched) == 4:
+                st, _, html, final_url = prefetched
+                if final_url and "vertexaisearch.cloud.google.com" not in final_url:
+                    source_url = final_url
+                    resolved_dom = urlparse(final_url).netloc.lower().removeprefix("www.")
+                    if resolved_dom:
+                        board_domain = resolved_dom
+            else:
+                st, _, html = prefetched
         else:
-            st, _, html = await fast_http.fetch_page(source_url, timeout=5.0)
+            if "vertexaisearch.cloud.google.com" in source_url:
+                st, _, html, final_url = await fast_http.fetch_page_final(source_url, timeout=5.0)
+                if final_url and "vertexaisearch.cloud.google.com" not in final_url:
+                    source_url = final_url
+                    resolved_dom = urlparse(final_url).netloc.lower().removeprefix("www.")
+                    if resolved_dom:
+                        board_domain = resolved_dom
+            else:
+                st, _, html = await fast_http.fetch_page(source_url, timeout=5.0)
         if st in (403, 429):
             await SourceRepository.record_outcome(session, board_domain, sample_url=source_url, blocked=True)
             return 0
-        if (st == 500 or len(html) < 200) and crawler:
+        if (st == 500 or FindLeadsHandler._looks_like_spa_or_empty(html)) and crawler:
             st, _, html = await crawler.fetch_page(source_url, timeout_ms=7000)
         if st != 200 or not html:
             await SourceRepository.record_outcome(session, board_domain, sample_url=source_url, valid_emails=0)
@@ -227,7 +280,7 @@ class FindLeadsHandler:
                                 break
 
         direct_matches = JobBoardExtractor.extract_hr_emails_from_posting_page(html, board_domain)[:3]
-        if not direct_matches:
+        if not direct_matches and use_ai and ("@" in html or "[at]" in html.lower() or "(at)" in html.lower()):
             direct_matches = await EmailExtractor.extract_hr_emails_with_llm(html)
         for em, score in direct_matches:
             if await FindLeadsHandler._save_verified_candidate(
@@ -236,7 +289,7 @@ class FindLeadsHandler:
                 added += 1
 
         detail_links = JobBoardExtractor.extract_job_detail_links(html, source_url, limit=25)
-        unvisited_details = [u for u in detail_links if not await VisitedUrlRepository.is_visited(session, u)]
+        unvisited_details = await VisitedUrlRepository.filter_unvisited(session, detail_links)
         if unvisited_details:
             detail_results = await asyncio.gather(
                 *(fast_http.fetch_page(u, timeout=4.0) for u in unvisited_details),
@@ -259,6 +312,50 @@ class FindLeadsHandler:
                         session, em, score, comp_name, city, job_title, d_url, "job_detail_page", user_id
                     ):
                         added += 1
+
+        # 2-hop ATS company resolution or internal career/contact/team link crawl
+        if added == 0:
+            hop_urls: list[str] = []
+            if any(h in board_domain for h in ("greenhouse.io", "lever.co", "ashbyhq.com")):
+                ats_dom = await JobBoardExtractor.resolve_ats_company_domain(source_url, fast_http)
+                if ats_dom and ats_dom != board_domain:
+                    hop_urls = [f"https://{ats_dom}{p}" for p in ("/careers", "/jobs", "/contact", "/")]
+            if not hop_urls:
+                from bs4 import BeautifulSoup
+                from urllib.parse import urljoin
+                soup_hop = BeautifulSoup(html, "html.parser")
+                seen_hop: set[str] = set()
+                for a_tag in soup_hop.find_all("a", href=True):
+                    href = str(a_tag["href"]).strip()
+                    if not href or href.startswith(("#", "mailto:", "javascript:")):
+                        continue
+                    abs_u = urljoin(source_url, href)
+                    p_u = urlparse(abs_u)
+                    if p_u.netloc.lower().removeprefix("www.") != board_domain:
+                        continue
+                    if any(t in p_u.path.lower() for t in ("career", "job", "hiring", "join", "contact", "about", "team", "people", "recruit", "talent")):
+                        if abs_u not in seen_hop:
+                            seen_hop.add(abs_u)
+                            hop_urls.append(abs_u)
+                    if len(hop_urls) >= 5:
+                        break
+            unvisited_hops = await VisitedUrlRepository.filter_unvisited(session, hop_urls)
+            if unvisited_hops:
+                hop_results = await asyncio.gather(
+                    *(fast_http.fetch_page(u, timeout=4.0) for u in unvisited_hops),
+                    return_exceptions=True,
+                )
+                for h_url, h_res in zip(unvisited_hops, hop_results):
+                    h_dom = urlparse(h_url).netloc.lower().removeprefix("www.") or board_domain
+                    await VisitedUrlRepository.mark_visited(session, h_url, h_dom, page_type="career_hop", http_status=200)
+                    if isinstance(h_res, tuple) and h_res[0] == 200 and h_res[2]:
+                        for em, score in EmailExtractor.filter_and_rank_hr_emails(
+                            EmailExtractor.extract_emails(h_res[2]), page_is_hiring=True
+                        )[:2]:
+                            if await FindLeadsHandler._save_verified_candidate(
+                                session, em, score, "", city, role, h_url, "company_2hop_probe", user_id
+                            ):
+                                added += 1
 
         await SourceRepository.record_outcome(session, board_domain, sample_url=source_url, valid_emails=added)
         return added
@@ -319,14 +416,11 @@ class FindLeadsHandler:
                             seen_feed_urls.add(j_url)
                             feed_jobs_all.append((role, job))
 
-            # Filter unvisited feed jobs and pre-probe company careers pages concurrently
-            unvisited_feed: list[tuple[str, dict]] = []
-            for role, job in feed_jobs_all:
-                if CrawlerState.is_cancelled:
-                    break
-                job_url = job.get("url") or ""
-                if not await VisitedUrlRepository.is_visited(session, job_url):
-                    unvisited_feed.append((role, job))
+            # Filter unvisited feed jobs in 1 batch DB query and pre-probe company careers pages concurrently
+            unvisited_url_set = set(
+                await VisitedUrlRepository.filter_unvisited(session, [job.get("url") or "" for _, job in feed_jobs_all])
+            )
+            unvisited_feed = [(role, job) for role, job in feed_jobs_all if (job.get("url") or "") in unvisited_url_set]
 
             probe_sem = asyncio.Semaphore(8)
 
@@ -348,10 +442,13 @@ class FindLeadsHandler:
             # Pre-probe only jobs whose description doesn't already contain an HR email
             jobs_needing_probe: list[tuple[int, str]] = []
             for idx, (_, job) in enumerate(unvisited_feed):
-                desc_emails = EmailExtractor.extract_emails(job.get("description") or "")
+                desc_html = job.get("description") or ""
+                desc_emails = EmailExtractor.extract_emails(desc_html)
                 ranked_desc = EmailExtractor.filter_and_rank_hr_emails(desc_emails, page_is_hiring=True)
-                if not ranked_desc and job.get("company_url"):
-                    jobs_needing_probe.append((idx, job["company_url"]))
+                if not ranked_desc:
+                    c_url = job.get("company_url") or FindLeadsHandler._extract_company_url_from_description(desc_html)
+                    if c_url:
+                        jobs_needing_probe.append((idx, c_url))
 
             probed_by_idx: dict[int, list[tuple[str, tuple[int, str, str] | BaseException]]] = {}
             if jobs_needing_probe:
@@ -400,7 +497,7 @@ class FindLeadsHandler:
                         if isinstance(p_res, tuple) and len(p_res) == 3 and p_res[0] == 200 and p_res[2]:
                             p_emails = EmailExtractor.extract_emails(p_res[2])
                             p_ranked = EmailExtractor.filter_and_rank_hr_emails(p_emails, page_is_hiring=True)
-                            if not p_ranked and request.use_ai:
+                            if not p_ranked and request.use_ai and ("@" in p_res[2] or "[at]" in p_res[2].lower() or "(at)" in p_res[2].lower()):
                                 p_ranked = await EmailExtractor.extract_hr_emails_with_llm(p_res[2])
                             for email, score in p_ranked[:2]:
                                 if await FindLeadsHandler._save_verified_candidate(
@@ -423,6 +520,35 @@ class FindLeadsHandler:
             for city in request.cities:
                 if CrawlerState.is_cancelled or (await LeadRepository.count_leads(session)) >= effective_target:
                     break
+
+                # Fast city-level Gemini Google Search Grounding (1 call per city covering all roles)
+                if request.use_ai:
+                    gemini_urls = await SourceDiscoverer.discover_city_with_gemini(
+                        roles=request.roles, city=city, fast_http=fast_http, max_results=35
+                    )
+                    if gemini_urls:
+                        g_prefetched = await asyncio.gather(
+                            *(fast_http.fetch_page_final(item["url"], timeout=5.0) for item in gemini_urls),
+                            return_exceptions=True,
+                        )
+                        primary_role = request.roles[0] if request.roles else "Software Engineer"
+                        for item, pref in zip(gemini_urls, g_prefetched):
+                            if CrawlerState.is_cancelled or (await LeadRepository.count_leads(session)) >= effective_target:
+                                break
+                            pre_tuple = pref if isinstance(pref, tuple) and len(pref) == 4 else None
+                            new_leads_count += await FindLeadsHandler._process_discovered_source(
+                                session=session,
+                                source_url=item["url"],
+                                board_domain=item["domain"],
+                                role=primary_role,
+                                city=city,
+                                fast_http=fast_http,
+                                crawler=crawler,
+                                user_id=user_id,
+                                prefetched=pre_tuple,
+                                use_ai=request.use_ai,
+                            )
+
                 for role in request.roles:
                     if CrawlerState.is_cancelled or (await LeadRepository.count_leads(session)) >= effective_target:
                         break
@@ -432,13 +558,13 @@ class FindLeadsHandler:
                         preferred_portals=preferred_portals, use_ai=request.use_ai,
                     )
                     prefetched_pages = await asyncio.gather(
-                        *(fast_http.fetch_page(item["url"], timeout=5.0) for item in discovered_urls),
+                        *(fast_http.fetch_page_final(item["url"], timeout=5.0) for item in discovered_urls),
                         return_exceptions=True,
                     )
                     for item, prefetched in zip(discovered_urls, prefetched_pages):
                         if CrawlerState.is_cancelled or (await LeadRepository.count_leads(session)) >= effective_target:
                             break
-                        pre_tuple = prefetched if isinstance(prefetched, tuple) and len(prefetched) == 3 else None
+                        pre_tuple = prefetched if isinstance(prefetched, tuple) and len(prefetched) == 4 else None
                         new_leads_count += await FindLeadsHandler._process_discovered_source(
                             session=session,
                             source_url=item["url"],
@@ -449,6 +575,7 @@ class FindLeadsHandler:
                             crawler=crawler,
                             user_id=user_id,
                             prefetched=pre_tuple,
+                            use_ai=request.use_ai,
                         )
 
             total_verified = await LeadRepository.count_leads(session)

@@ -38,6 +38,7 @@ services:
     env_file: ./backend/.env
     environment:
       - DATABASE_URL=postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres123}@database:5432/${DB_NAME:-job_mail_sender}
+      - SEARXNG_URL=http://searxng:8080
     ports:
       - '${FORWARD_BACKEND_PORT:-8005}:8000'
     volumes:
@@ -59,6 +60,7 @@ services:
     env_file: ./backend/.env
     environment:
       - DATABASE_URL=postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres123}@database:5432/${DB_NAME:-job_mail_sender}
+      - SEARXNG_URL=http://searxng:8080
       - OUTREACH_CRON_INTERVAL_SECONDS=${OUTREACH_CRON_INTERVAL_SECONDS:-120}
       - OUTREACH_MAX_BATCH_PER_USER=${OUTREACH_MAX_BATCH_PER_USER:-2}
       - OUTREACH_MAX_CONCURRENT_USERS=${OUTREACH_MAX_CONCURRENT_USERS:-5}
@@ -84,6 +86,7 @@ services:
     env_file: ./backend/.env
     environment:
       - DATABASE_URL=postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres123}@database:5432/${DB_NAME:-job_mail_sender}
+      - SEARXNG_URL=http://searxng:8080
       - CRAWLER_POLL_INTERVAL_SECONDS=${CRAWLER_POLL_INTERVAL_SECONDS:-5}
     command: python -m workers.crawler_worker
     volumes:
@@ -93,6 +96,17 @@ services:
         condition: service_healthy
       backend:
         condition: service_started
+    networks:
+      - job-mail-sender-network
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: job-mail-sender-searxng
+    restart: always
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8080/
     networks:
       - job-mail-sender-network
 

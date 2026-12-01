@@ -65,6 +65,17 @@ _dns_resolver = dns.resolver.Resolver()
 _dns_resolver.timeout = 2.0
 _dns_resolver.lifetime = 2.0
 _port25_blocked_until: float = 0.0
+_MX_CACHE: dict[str, tuple[float, list[str]]] = {}
+_MX_CACHE_TTL = 300.0
+
+
+def _deobfuscate_emails_in_text(text: str) -> str:
+    """Normalize common email obfuscations like 'hr [at] acme [dot] com' before regex extraction."""
+    if not text:
+        return ""
+    cleaned = re.sub(r"\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\})\s*", "@", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\})\s*", ".", cleaned, flags=re.IGNORECASE)
+    return cleaned
 
 
 def _tokenize_local_part(local_part: str) -> list[str]:
@@ -119,7 +130,8 @@ class EmailExtractor:
         else:
             visible_text = html_or_text
 
-        for match in EMAIL_REGEX.findall(visible_text):
+        searchable_text = _deobfuscate_emails_in_text(visible_text)
+        for match in EMAIL_REGEX.findall(searchable_text):
             email = match.strip().lower()
             if any(email.endswith(ext) for ext in EXCLUDED_EXTENSIONS):
                 continue
@@ -164,6 +176,11 @@ class EmailExtractor:
 
     @staticmethod
     async def resolve_mx_hosts(domain: str) -> list[str]:
+        dom_key = domain.strip().lower()
+        cached = _MX_CACHE.get(dom_key)
+        if cached and (time.time() - cached[0]) < _MX_CACHE_TTL:
+            return cached[1]
+
         def _resolve() -> list[str]:
             try:
                 records = _dns_resolver.resolve(domain, "MX")
@@ -188,7 +205,9 @@ class EmailExtractor:
             except Exception:
                 return []
 
-        return await asyncio.to_thread(_resolve)
+        hosts = await asyncio.to_thread(_resolve)
+        _MX_CACHE[dom_key] = (time.time(), hosts)
+        return hosts
 
     @staticmethod
     async def verify_mx_record(domain: str) -> bool:
@@ -301,5 +320,5 @@ class EmailExtractor:
                 continue
             blocked, _ = cls.is_non_hr_or_marketing(cand)
             if not blocked:
-                verified.append((cand, cls.score_hr_relevance(cand, page_is_hiring=True)))
+                verified.append((cand, cls.score_hr_email(cand, page_is_hiring=True)))
         return verified
