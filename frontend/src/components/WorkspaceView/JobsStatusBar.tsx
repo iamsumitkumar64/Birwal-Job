@@ -102,35 +102,35 @@ export function JobsStatusBar({
     cronState === 'RUNNING' ? 'success' : cronState === 'IDLE' ? 'info' : 'default';
   const cronLabel =
     cronState === 'RUNNING'
-      ? 'Outreach Cron: Running'
+      ? 'Auto-Sender: Sending Now'
       : cronState === 'IDLE'
-        ? `Outreach Cron: Idle (${formatDuration(liveIdleSeconds)})`
-        : 'Outreach Cron: Offline';
+        ? `Auto-Sender: Waiting (${formatDuration(liveIdleSeconds)})`
+        : 'Auto-Sender: Paused';
 
   return (
     <Paper className={styles.jobsBar}>
       <div className={styles.jobsTopRow}>
         <div className={styles.jobsMetrics}>
           <Typography variant="caption" color="text.secondary" className={styles.sectionLabel}>
-            CRON &amp; QUEUE
+            LIVE BACKGROUND STATUS
           </Typography>
           <Chip
             size="small"
             variant="outlined"
             color={crawlerRunning ? 'success' : 'default'}
-            label={crawlerRunning ? 'Search: Running' : 'Search: Idle'}
+            label={crawlerRunning ? 'Email Search: Searching...' : 'Email Search: Ready'}
           />
           <Tooltip
             title={
               cron
-                ? `Worker: ${cron.worker_id || 'outreach_cron'} • Interval: ${intervalSec}s`
-                : 'No heartbeat received from outreach_cron worker yet'
+                ? `Background sender checks every ${intervalSec}s`
+                : 'Background auto-sender is currently paused or starting up'
             }
           >
             <Chip size="small" variant="outlined" color={cronChipColor} label={cronLabel} />
           </Tooltip>
           {cronState === 'IDLE' && cron?.next_run_at && (
-            <Tooltip title={`Next tick scheduled at ${formatLocalTime(cron.next_run_at)}`}>
+            <Tooltip title={`Next email batch starts at ${formatLocalTime(cron.next_run_at)}`}>
               <Chip
                 size="small"
                 variant="outlined"
@@ -138,8 +138,8 @@ export function JobsStatusBar({
                 icon={<ScheduleIcon />}
                 label={
                   liveNextRunSeconds === 0
-                    ? 'Next Cron: Starting...'
-                    : `Next Cron: ${formatDuration(liveNextRunSeconds)}`
+                    ? 'Next Batch In: Starting...'
+                    : `Next Batch In: ${formatDuration(liveNextRunSeconds)}`
                 }
               />
             </Tooltip>
@@ -148,28 +148,28 @@ export function JobsStatusBar({
             size="small"
             variant="outlined"
             color={activeSending > 0 ? 'info' : 'default'}
-            label={`Sending Now: ${activeSending}`}
+            label={`Sending Right Now: ${activeSending}`}
           />
           <Chip
             size="small"
             variant="outlined"
             color={queuedCount > 0 ? 'warning' : 'default'}
-            label={`In Queue: ${queuedCount}`}
+            label={`Waiting to Send: ${queuedCount}`}
           />
           <Chip
             size="small"
             variant="outlined"
-            label={`Sent Today: ${sentToday}/${dailyLimit}`}
+            label={`Sent Today: ${sentToday} of ${dailyLimit}`}
           />
           {deadCount > 0 && (
             <Chip size="small" variant="outlined" color="error" label={`Failed: ${deadCount}`} />
           )}
           {cooldownActive && (
-            <Tooltip title={outreachStatus?.circuit_breaker_reason || 'Safety cooldown active'}>
+            <Tooltip title={outreachStatus?.circuit_breaker_reason || 'Safety pause active'}>
               <Chip
                 size="small"
                 color="warning"
-                label={`Cooldown until ${formatLocalTime(outreachStatus?.cooldown_until)}`}
+                label={`Safety Pause until ${formatLocalTime(outreachStatus?.cooldown_until)}`}
               />
             </Tooltip>
           )}
@@ -195,16 +195,16 @@ export function JobsStatusBar({
             disabled={cancellingQueue || queuedCount === 0}
             onClick={() => setConfirmAction('clear_queue')}
           >
-            {cancellingQueue ? 'Clearing...' : `Clear Queue (${queuedCount})`}
+            {cancellingQueue ? 'Cancelling...' : `Cancel Pending (${queuedCount})`}
           </Button>
-          <Tooltip title="View meaning of Idle, Bounced, Catch-All, and other statuses">
+          <Tooltip title="Learn what each status label means in plain English">
             <Button
               size="small"
               color="inherit"
               startIcon={<HelpOutlineIcon />}
               onClick={() => setGuideOpen(true)}
             >
-              Status Guide
+              What Do These Mean?
             </Button>
           </Tooltip>
         </div>
@@ -214,18 +214,18 @@ export function JobsStatusBar({
 
       <Dialog open={confirmAction !== null} onClose={() => setConfirmAction(null)} maxWidth="xs" fullWidth>
         <DialogTitle>
-          {confirmAction === 'stop_search' ? 'Stop HR Email Search?' : 'Clear Outreach Queue?'}
+          {confirmAction === 'stop_search' ? 'Stop Email Search?' : 'Cancel Pending Emails?'}
         </DialogTitle>
         <DialogContent>
           <DialogContentText>
             {confirmAction === 'stop_search'
-              ? 'This will halt live portal discovery immediately. Any verified HR emails already discovered will remain saved in your table.'
-              : `This will cancel all ${queuedCount} pending email(s) in the outreach queue. Emails already in transit cannot be recalled.`}
+              ? 'This will stop searching right away. Any contacts already found will stay saved in your Contacts list.'
+              : `This will cancel all ${queuedCount} email(s) waiting to be sent. Emails already sent cannot be recalled.`}
           </DialogContentText>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmAction(null)} color="inherit">
-            Cancel
+            Keep Going
           </Button>
           <Button
             variant="contained"
@@ -237,7 +237,7 @@ export function JobsStatusBar({
               else if (action === 'clear_queue') onClearQueue();
             }}
           >
-            {confirmAction === 'stop_search' ? 'Stop Search' : 'Clear Queue'}
+            {confirmAction === 'stop_search' ? 'Stop Search' : 'Cancel Pending'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -245,27 +245,27 @@ export function JobsStatusBar({
       <div className={styles.cronMetaRow}>
         <Typography variant="caption" color="text.secondary" className={styles.cronMetaItem}>
           <HourglassEmptyIcon fontSize="inherit" />
-          Batch: <strong>{batchPerTick} emails / {formatDuration(intervalSec)}</strong>
+          Sending Speed: <strong>{batchPerTick} emails every {formatDuration(intervalSec)}</strong>
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          SMTP Jitter: <strong>{minDelay}–{maxDelay}s</strong>
+          Gap Between Emails: <strong>{minDelay}–{maxDelay}s</strong>
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          Last Tick:{' '}
+          Last Checked:{' '}
           <strong>
             {cron?.last_finished_at
               ? `${formatLocalTime(cron.last_finished_at)} (${cron.last_sent_count} sent${cron.last_failed_count > 0 ? `, ${cron.last_failed_count} retry/fail` : ''})`
-              : 'Waiting for first tick'}
+              : 'Waiting for first check'}
           </strong>
         </Typography>
         {queuedCount > 0 && (
           <Typography variant="caption" color="text.secondary">
-            Est. Queue Clear: <strong>~{formatDuration(estQueueSeconds)}</strong>
+            Est. Time to Finish: <strong>~{formatDuration(estQueueSeconds)}</strong>
           </Typography>
         )}
         {outreachStatus?.next_retry_at && (
           <Typography variant="caption" color="warning.main">
-            Next Retry: <strong>{formatLocalTime(outreachStatus.next_retry_at)}</strong>
+            Next Retry At: <strong>{formatLocalTime(outreachStatus.next_retry_at)}</strong>
           </Typography>
         )}
       </div>

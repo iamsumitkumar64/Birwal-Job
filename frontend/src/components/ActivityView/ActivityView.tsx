@@ -7,36 +7,36 @@ import styles from './ActivityView.module.css';
 
 const STATUS_TERMS = [
   {
-    section: 'Cron & Queue',
+    section: 'Auto-Sender & Queue',
     items: [
-      { term: 'RUNNING', def: 'The outreach cron worker is actively processing a batch of emails right now.' },
-      { term: 'IDLE', def: 'Cron worker completed its last tick and is waiting for the next scheduled interval.' },
-      { term: 'OFFLINE', def: 'No heartbeat received. Worker may be starting up or crashed — check Docker logs.' },
-      { term: 'In Queue', def: 'Emails lined up and ready to be sent on the next cron tick.' },
-      { term: 'Sending Now', def: 'Emails currently locked by an active cron worker tick (in-flight).' },
-      { term: 'Cooldown', def: 'Safety pause after a bounce spike or error. Prevents mass failures.' },
+      { term: 'Sending Now', def: 'The auto-sender is actively sending a batch of emails right now.' },
+      { term: 'Waiting', def: 'Auto-sender finished the last batch and is counting down to the next one.' },
+      { term: 'Paused', def: 'Background auto-sender is currently offline or starting up.' },
+      { term: 'Waiting to Send', def: 'Emails lined up and ready to be sent in the next batch.' },
+      { term: 'Sending Right Now', def: 'Emails currently being delivered to the recipient mail server.' },
+      { term: 'Safety Pause', def: 'Automatic 15-minute pause after repeated errors to protect your Gmail account.' },
     ],
   },
   {
-    section: 'Email Check',
+    section: 'Email Health',
     items: [
-      { term: 'Valid ✓', def: 'The email passed SMTP verification — mailbox confirmed to exist.' },
-      { term: 'Catch-all', def: "Domain accepts all emails. Can't verify individual mailbox, but we still try." },
-      { term: 'Unknown', def: 'Server timed out or refused to answer during verification. Treat as uncertain.' },
-      { term: 'Invalid', def: 'SMTP rejected the address — mailbox does not exist. Will not be emailed.' },
-      { term: 'Unverified', def: 'Email found but not yet checked against SMTP. Will be verified before sending.' },
+      { term: 'Verified ✓', def: 'Email inbox was confirmed to exist and accept messages.' },
+      { term: 'Accepts All', def: 'Company server accepts all addresses at this domain; we still try sending.' },
+      { term: 'Valid Domain', def: 'Company website has a valid mail server and email was found on a hiring page.' },
+      { term: 'Not Found', def: 'Mail server said this address does not exist. Will not be emailed.' },
+      { term: 'Unchecked', def: 'Email found but not yet checked. Will be checked before sending.' },
     ],
   },
   {
-    section: 'Mail Delivery',
+    section: 'Delivery Status',
     items: [
-      { term: 'Ready', def: 'Email discovered and verified, sitting in inbox queue waiting to be scheduled.' },
-      { term: 'Queued', def: 'Added to outreach send queue — will be picked up on the next cron tick.' },
-      { term: 'Sent', def: "Email was delivered to the recipient's mail server successfully." },
-      { term: 'Bounced', def: 'Email was rejected after delivery (hard bounce). Will not be retried.' },
-      { term: 'Failed', def: 'Sending failed due to SMTP or network error. May be retried automatically.' },
-      { term: 'Blocked', def: 'Manually suppressed by you. No emails will ever be sent to this address.' },
-      { term: 'Cancelled', def: 'Removed from queue by using the Clear Queue action.' },
+      { term: 'Ready to Send', def: 'Contact found and verified, waiting for you to start sending.' },
+      { term: 'Waiting in Line', def: 'Added to your sending list — will go out automatically in upcoming batches.' },
+      { term: 'Sent', def: "Email was delivered to the recipient's inbox." },
+      { term: 'Bounced', def: 'Email bounced back as undeliverable. Automatically blocked from future sends.' },
+      { term: 'Failed', def: 'Sending failed due to an email server or network error. Check Profile & Setup if needed.' },
+      { term: 'Blocked', def: 'Manually blocked by you. No emails will ever be sent to this address.' },
+      { term: 'Cancelled', def: 'Removed from the waiting list using Cancel Pending.' },
     ],
   },
 ];
@@ -48,7 +48,7 @@ export function ActivityView() {
   return (
     <div className={styles.root}>
       <Typography variant="h6" sx={{ mb: 1, fontWeight: 700 }}>
-        Activity &amp; Queue
+        Sending Status &amp; Queue
       </Typography>
 
       <JobsStatusBar
@@ -61,7 +61,7 @@ export function ActivityView() {
       />
 
       <Typography variant="subtitle2" color="text.secondary" sx={{ mt: 2, mb: 1, textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '0.7rem' }}>
-        Status &amp; Terms Reference
+        What These Labels Mean
       </Typography>
       <div className={styles.termsGrid}>
         {STATUS_TERMS.map(group => (

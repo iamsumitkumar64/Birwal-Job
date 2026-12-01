@@ -77,7 +77,7 @@ export function DiscoverView() {
       }).then(u => setUser(u)).catch(() => {});
 
       await api.findLeads(payload);
-      enqueueSnackbar('Search started — leads will appear in the HR Emails tab.', { variant: 'success' });
+      enqueueSnackbar('Search started — new contacts will appear in the Contacts tab.', { variant: 'success' });
     } catch (err) {
       enqueueSnackbar(err instanceof Error ? err.message : 'Failed to start search', { variant: 'error' });
     } finally {
@@ -93,13 +93,13 @@ export function DiscoverView() {
     <div className={styles.root}>
       <div className={styles.statsGrid}>
         <StatCard
-          label="Verified Leads"
+          label="Verified Contacts"
           value={loadingLeads ? '…' : (totalLeads ?? 0).toLocaleString()}
           color="#2563eb"
           icon={<PeopleIcon />}
         />
         <StatCard
-          label="Queue"
+          label="Waiting to Send"
           value={queueSize.toLocaleString()}
           color="#7c3aed"
           icon={<SendIcon />}
@@ -111,8 +111,8 @@ export function DiscoverView() {
           icon={<SendIcon />}
         />
         <StatCard
-          label="Search Status"
-          value={crawlerRunning ? 'Running' : 'Idle'}
+          label="Email Search"
+          value={crawlerRunning ? 'Searching...' : 'Ready'}
           color={crawlerRunning ? '#d97706' : '#6b7280'}
           chip={crawlerRunning ? 'Live' : undefined}
           chipColor={crawlerRunning ? 'warning' : undefined}
@@ -123,10 +123,10 @@ export function DiscoverView() {
         <div className={styles.cardHeader}>
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Find HR Emails</Typography>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Tooltip title="Use Gemini LLM for smarter ATS/career queries and obfuscated email extraction (never fabricates emails)">
+            <Tooltip title="Use AI to find better company career pages and hidden emails (never makes up fake emails)">
               <FormControlLabel
                 control={<Switch size="small" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} disabled={crawlerRunning} />}
-                label={<Typography variant="caption">AI Discovery</Typography>}
+                label={<Typography variant="caption">Smart AI Search</Typography>}
               />
             </Tooltip>
             {crawlerRunning && (
@@ -210,16 +210,16 @@ export function DiscoverView() {
           <button type="button" className={styles.stepCard} onClick={() => router.push('/leads')}>
             <PeopleIcon sx={{ color: '#2563eb', fontSize: 20 }} />
             <div>
-              <div className={styles.stepTitle}>View HR Emails</div>
-              <div className={styles.stepDesc}>Browse, filter and manage discovered leads</div>
+              <div className={styles.stepTitle}>View Contacts</div>
+              <div className={styles.stepDesc}>Browse, filter and manage your saved contacts</div>
             </div>
             <ArrowForwardIcon sx={{ color: '#9ca3af', fontSize: 18 }} />
           </button>
           <button type="button" className={styles.stepCard} onClick={() => router.push('/outreach')}>
             <SendIcon sx={{ color: '#7c3aed', fontSize: 20 }} />
             <div>
-              <div className={styles.stepTitle}>Configure Outreach</div>
-              <div className={styles.stepDesc}>Set email template and start sending</div>
+              <div className={styles.stepTitle}>Write &amp; Send Emails</div>
+              <div className={styles.stepDesc}>Write your message and start sending</div>
             </div>
             <ArrowForwardIcon sx={{ color: '#9ca3af', fontSize: 18 }} />
           </button>

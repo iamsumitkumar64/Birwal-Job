@@ -25,94 +25,94 @@ interface GuideItem {
 
 const CRON_GUIDE: GuideItem[] = [
   {
-    label: 'Idle',
+    label: 'Waiting',
     color: 'info',
     description:
-      'The background worker is awake and waiting for the next scheduled cycle (countdown shown in "Next Cron").',
+      'The auto-sender is active and waiting for the next scheduled batch (countdown shown in "Next Batch In").',
   },
   {
-    label: 'Running',
+    label: 'Sending Now',
     color: 'success',
     description:
-      'Actively searching job portals or dispatching queued emails right now. Live updates stream automatically.',
+      'Actively searching for contacts or sending queued emails right now. Live updates appear automatically.',
   },
   {
-    label: 'Offline',
+    label: 'Paused',
     color: 'default',
     description:
-      'No heartbeat received recently from the background cron worker container.',
+      'The background auto-sender is currently offline or restarting.',
   },
   {
-    label: 'In Queue',
+    label: 'Waiting to Send',
     color: 'warning',
     description:
-      'Emails waiting to be sent in safe batches (e.g. 2 emails per cycle with 35–75s human-like delays).',
+      'Emails queued up to be sent in safe small batches with natural human-like gaps between each email.',
   },
   {
-    label: 'Cooldown',
+    label: 'Safety Pause',
     color: 'warning',
     description:
-      'Automatic 2-hour safety pause triggered after 3 consecutive SMTP failures to protect your Gmail reputation.',
+      'Automatic 15-minute safety pause triggered after repeated email errors to protect your Gmail account.',
   },
 ];
 
 const CHECK_GUIDE: GuideItem[] = [
   {
-    label: 'SMTP Verified',
+    label: 'Verified ✓',
     color: 'success',
     description:
-      'Mail server confirmed this exact mailbox exists and accepts messages. Highest deliverability.',
+      'Confirmed that this exact email inbox exists and can receive messages. Best chance of delivery.',
   },
   {
-    label: 'MX Verified',
+    label: 'Valid Domain',
     color: 'default',
     description:
-      'Domain has valid mail servers (MX records) and the email was found directly on a hiring page.',
+      'The company website has a valid email server and this email was found directly on a hiring page.',
   },
   {
-    label: 'Catch-All',
+    label: 'Accepts All',
     color: 'warning',
     description:
-      'Company mail server accepts all addresses at this domain, so individual mailbox existence cannot be pre-confirmed.',
+      'The company email server accepts messages for any address at its domain, so individual inboxes cannot be pre-checked.',
   },
   {
     label: 'Bounced',
     color: 'error',
     description:
-      'Previously returned a delivery failure (DSN) in your Gmail inbox. Automatically blocked from future sends.',
+      'Previously bounced back as undeliverable. Automatically blocked so we never email it again.',
   },
 ];
 
 const MAIL_GUIDE: GuideItem[] = [
   {
-    label: 'Ready',
+    label: 'Ready to Send',
     color: 'default',
     description:
-      'Verified lead ready for outreach. Click "Send Emails" to queue it.',
+      'Verified contact ready for your email. Go to Write & Send to start sending.',
   },
   {
     label: 'Sending...',
     color: 'info',
     description:
-      'Currently claimed by the outreach worker and being dispatched via your Gmail SMTP.',
+      'Currently being sent from your connected Gmail account.',
   },
   {
     label: 'Sent',
     color: 'success',
     description:
-      'Successfully delivered to the HR mailbox. Use "Check Bounces" later to detect any delayed bounce-backs.',
+      'Successfully delivered to the contact. Use "Check Bounces" later to catch any delayed bounce-backs.',
   },
   {
     label: 'Bounced',
     color: 'error',
     description:
-      'Rejected by the recipient mail server. Suppressed permanently so you never resend to it.',
+      'Rejected by the recipient mail server. Blocked permanently so you never resend to it.',
   },
   {
     label: 'Failed',
     color: 'error',
     description:
-      'SMTP send failed after retries (or temporary error). Check Settings if Gmail App Password expired.',
+      'Could not send after retries. Check Profile & Setup to make sure your Gmail App Password is valid.',
   },
 ];
 
@@ -141,13 +141,13 @@ function GuideSection({ title, items }: { title: string; items: GuideItem[] }) {
 export function StatusGuideDialog({ open, onClose }: StatusGuideDialogProps) {
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Status &amp; Terms Guide</DialogTitle>
+      <DialogTitle>What Do These Statuses Mean?</DialogTitle>
       <DialogContent dividers className={styles.guideContent}>
-        <GuideSection title="CRON & QUEUE STATES" items={CRON_GUIDE} />
+        <GuideSection title="BACKGROUND WORKER STATUS" items={CRON_GUIDE} />
         <Divider />
-        <GuideSection title="EMAIL CHECK (VERIFICATION)" items={CHECK_GUIDE} />
+        <GuideSection title="EMAIL HEALTH CHECKS" items={CHECK_GUIDE} />
         <Divider />
-        <GuideSection title="MAIL DELIVERY STATUS" items={MAIL_GUIDE} />
+        <GuideSection title="EMAIL DELIVERY STATUS" items={MAIL_GUIDE} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} variant="contained" size="small">

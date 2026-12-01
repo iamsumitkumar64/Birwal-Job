@@ -93,9 +93,9 @@ export function OutreachView() {
         current_body_html: body,
       });
       setBody(res.body_html);
-      enqueueSnackbar(`Tailored using ${res.chunks_used} indexed resume chunks.`, { variant: 'success' });
+      enqueueSnackbar(`Personalized using ${res.chunks_used} sections from your resume.`, { variant: 'success' });
     } catch (err) {
-      enqueueSnackbar(err instanceof Error ? err.message : 'RAG tailoring failed', { variant: 'error' });
+      enqueueSnackbar(err instanceof Error ? err.message : 'Resume personalization failed', { variant: 'error' });
     } finally {
       setTailoring(false);
     }
@@ -136,7 +136,7 @@ export function OutreachView() {
         min_delay_seconds: minNum,
         max_delay_seconds: maxNum,
       });
-      enqueueSnackbar('Outreach started! Emails will be sent gradually.', { variant: 'success' });
+      enqueueSnackbar('Sending started! Emails will go out gradually.', { variant: 'success' });
       router.push('/activity');
     } catch (err) {
       enqueueSnackbar(err instanceof Error ? err.message : 'Failed to start outreach', { variant: 'error' });
@@ -206,7 +206,7 @@ export function OutreachView() {
                 onClick={handleTailorWithRag}
                 disabled={tailoring}
               >
-                {tailoring ? 'Tailoring…' : 'Tailor with Resume RAG'}
+                {tailoring ? 'Personalizing…' : 'Personalize with My Resume'}
               </Button>
               <Button
                 variant="outlined"
@@ -221,7 +221,7 @@ export function OutreachView() {
           </Paper>
 
           <Paper elevation={0} className={styles.card}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>Sending Config</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>Daily Sending Limits &amp; Pace</Typography>
             <div className={styles.configGrid}>
               <TextField
                 label="Daily limit"

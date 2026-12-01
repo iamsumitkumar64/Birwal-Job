@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -12,13 +12,12 @@ import {
   Divider,
   Drawer,
   IconButton,
+  LinearProgress,
   List,
   ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  Tab,
-  Tabs,
   Toolbar,
   Typography,
 } from "@mui/material";
@@ -34,24 +33,24 @@ import { useAppContext } from "./AppContext";
 import styles from "./AppShell.module.css";
 
 const NAV_ITEMS = [
-  { label: "Discover", value: "/", icon: <SearchIcon fontSize="small" /> },
+  { label: "Find Emails", value: "/", icon: <SearchIcon fontSize="small" /> },
   {
-    label: "HR Emails",
+    label: "Contacts",
     value: "/leads",
     icon: <PeopleIcon fontSize="small" />,
   },
   {
-    label: "Outreach",
+    label: "Write & Send",
     value: "/outreach",
     icon: <SendIcon fontSize="small" />,
   },
   {
-    label: "Activity",
+    label: "Sending Status",
     value: "/activity",
     icon: <ActivityIcon fontSize="small" />,
   },
   {
-    label: "Settings",
+    label: "Profile & Setup",
     value: "/settings",
     icon: <SettingsIcon fontSize="small" />,
   },
@@ -62,6 +61,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingPath(null);
+  }, [pathname]);
 
   const queueCount = outreachStatus
     ? (outreachStatus.pending ?? 0) + (outreachStatus.locked ?? 0)
@@ -79,17 +83,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <AuthScreen onSuccess={setUser} />;
   }
 
+  const effectivePath = pendingPath ?? pathname;
   const activeTab =
     NAV_ITEMS.find((n) =>
-      n.value !== "/" ? pathname.startsWith(n.value) : pathname === "/",
+      n.value !== "/" ? effectivePath.startsWith(n.value) : effectivePath === "/",
     )?.value ?? "/";
 
-  function handleTabChange(_: React.SyntheticEvent, next: string) {
-    router.push(next);
-  }
+  const isNavigating = pendingPath !== null && pendingPath !== pathname;
 
   function handleDrawerNav(path: string) {
     setDrawerOpen(false);
+    if (path !== pathname) {
+      setPendingPath(path);
+    }
     router.push(path);
   }
 
@@ -98,43 +104,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AppBar position="sticky" elevation={0} className={styles.appBar}>
         <Toolbar className={styles.toolbar}>
           <div className={styles.navLeft}>
-            <NextLink href="/" style={{ textDecoration: "none" }}>
+            <NextLink
+              href="/"
+              style={{ textDecoration: "none" }}
+              onClick={() => {
+                if (pathname !== "/") setPendingPath("/");
+              }}
+            >
               <span className={styles.brand}>TJob</span>
             </NextLink>
 
-            <div className={styles.desktopTabs}>
-              <Tabs
-                value={activeTab}
-                onChange={handleTabChange}
-                textColor="primary"
-                indicatorColor="primary"
-              >
-                {NAV_ITEMS.map((item) => (
-                  <Tab
+            <nav className={styles.desktopTabs} aria-label="Main navigation">
+              {NAV_ITEMS.map((item) => {
+                const isActive = activeTab === item.value;
+                return (
+                  <Button
                     key={item.value}
-                    value={item.value}
-                    label={
+                    component={NextLink}
+                    href={item.value}
+                    onClick={() => {
+                      if (item.value !== pathname) {
+                        setPendingPath(item.value);
+                      }
+                    }}
+                    className={`${styles.navPill} ${isActive ? styles.navPillActive : ""}`}
+                    startIcon={
                       item.value === "/activity" && queueCount > 0 ? (
                         <Badge
                           badgeContent={queueCount}
                           color="warning"
                           max={99}
                         >
-                          {item.label}
+                          {item.icon}
                         </Badge>
                       ) : (
-                        item.label
+                        item.icon
                       )
                     }
-                    sx={{
-                      minHeight: 56,
-                      textTransform: "none",
-                      fontWeight: 500,
-                    }}
-                  />
-                ))}
-              </Tabs>
-            </div>
+                  >
+                    {item.label}
+                  </Button>
+                );
+              })}
+            </nav>
           </div>
 
           <div className={styles.navRight}>
@@ -158,6 +170,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </IconButton>
           </div>
         </Toolbar>
+        {isNavigating && <LinearProgress className={styles.routeProgress} />}
       </AppBar>
 
       <Drawer

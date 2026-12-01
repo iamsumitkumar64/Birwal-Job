@@ -25,8 +25,8 @@ type SortDir = 'asc' | 'desc';
 
 const MAIL_STATUS_TABS = [
   { label: 'All', value: 'ALL' },
-  { label: 'Ready', value: 'pending_inbox' },
-  { label: 'Queued', value: 'queued' },
+  { label: 'Ready to Send', value: 'pending_inbox' },
+  { label: 'Waiting in Line', value: 'queued' },
   { label: 'Sent', value: 'sent' },
   { label: 'Bounced', value: 'bounced' },
   { label: 'Failed', value: 'failed' },
@@ -35,12 +35,12 @@ const MAIL_STATUS_TABS = [
 
 const VERIFY_OPTIONS = [
   { label: 'All Checks', value: 'ALL' },
-  { label: 'Verified Mailbox', value: 'VERIFIED_MAILBOX' },
-  { label: 'Catch-all', value: 'CATCH_ALL' },
-  { label: 'MX Verified', value: 'EXTRACTED_MX_ONLY' },
+  { label: 'Verified ✓', value: 'VERIFIED_MAILBOX' },
+  { label: 'Accepts All', value: 'CATCH_ALL' },
+  { label: 'Valid Domain', value: 'EXTRACTED_MX_ONLY' },
   { label: 'Blocked', value: 'BLOCKED' },
   { label: 'Bounced', value: 'BOUNCED' },
-  { label: 'Invalid', value: 'INVALID_MAILBOX' },
+  { label: 'Not Found', value: 'INVALID_MAILBOX' },
 ];
 
 function statusChip(status: string, verificationStatus?: string) {
@@ -49,9 +49,9 @@ function statusChip(status: string, verificationStatus?: string) {
   }
   const key = status.toLowerCase();
   const map: Record<string, { label: string; color: 'default' | 'success' | 'warning' | 'error' | 'info' | 'primary' }> = {
-    pending_inbox: { label: 'Ready', color: 'info' },
-    pending: { label: 'Ready', color: 'info' },
-    queued: { label: 'Queued', color: 'warning' },
+    pending_inbox: { label: 'Ready to Send', color: 'info' },
+    pending: { label: 'Ready to Send', color: 'info' },
+    queued: { label: 'Waiting in Line', color: 'warning' },
     in_progress: { label: 'Sending…', color: 'warning' },
     sent: { label: 'Sent', color: 'success' },
     bounced: { label: 'Bounced', color: 'error' },
@@ -68,12 +68,12 @@ function verifyChip(v: string) {
   const map: Record<string, { label: string; color: 'default' | 'success' | 'warning' | 'error' | 'info' }> = {
     VERIFIED_MAILBOX: { label: 'Verified ✓', color: 'success' },
     VALID: { label: 'Verified ✓', color: 'success' },
-    CATCH_ALL: { label: 'Catch-all', color: 'warning' },
-    EXTRACTED_MX_ONLY: { label: 'MX Verified', color: 'info' },
+    CATCH_ALL: { label: 'Accepts All', color: 'warning' },
+    EXTRACTED_MX_ONLY: { label: 'Valid Domain', color: 'info' },
     BLOCKED: { label: 'Blocked', color: 'default' },
     BOUNCED: { label: 'Bounced', color: 'error' },
-    INVALID_MAILBOX: { label: 'Invalid', color: 'error' },
-    UNVERIFIED: { label: 'Unverified', color: 'default' },
+    INVALID_MAILBOX: { label: 'Not Found', color: 'error' },
+    UNVERIFIED: { label: 'Unchecked', color: 'default' },
   };
   const cfg = map[key] ?? { label: v, color: 'default' };
   return <Chip size="small" label={cfg.label} color={cfg.color} variant="filled" />;
@@ -308,7 +308,7 @@ export function LeadsView() {
     <div className={styles.root}>
       <div className={styles.toolbar}>
         <Typography variant="h6" sx={{ flexShrink: 0, fontWeight: 700 }}>
-          HR Emails
+          Contacts
           {total > 0 && (
             <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
               ({total.toLocaleString()} total)
@@ -424,7 +424,7 @@ export function LeadsView() {
                     { id: 'company_name', label: 'Company' },
                     { id: 'email', label: 'Email' },
                     { id: 'city', label: 'City' },
-                    { id: 'verification_status', label: 'Verified' },
+                    { id: 'verification_status', label: 'Email Health' },
                     { id: 'mail_status', label: 'Status' },
                     { id: 'mail_sent_at', label: 'Sent At' },
                   ] as { id: SortKey; label: string }[]).map(col => (

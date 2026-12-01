@@ -137,7 +137,7 @@ export function SettingsView() {
     <div className={styles.root}>
       <div className={styles.header}>
         <Typography variant="h6" className={styles.title}>
-          Settings
+          Profile &amp; Setup
         </Typography>
         <Typography variant="body2" color="text.secondary">
           Manage your resume, profile links, encrypted Gmail App Password, and preferred job portals.
@@ -165,7 +165,7 @@ export function SettingsView() {
                   size="small"
                   color={ragChunks > 0 ? 'primary' : 'default'}
                   variant="outlined"
-                  label={ragChunks > 0 ? `RAG Indexed: ${ragChunks} chunks` : 'RAG: Not indexed'}
+                  label={ragChunks > 0 ? `Resume Ready for AI (${ragChunks} sections)` : 'AI Resume: Not Ready'}
                 />
               )}
             </div>
@@ -189,15 +189,15 @@ export function SettingsView() {
                     try {
                       const res = await api.reindexResume();
                       setRagChunks(res.chunks_count);
-                      enqueueSnackbar(`Indexed ${res.chunks_count} resume chunks into pgvector.`, { variant: 'success' });
+                      enqueueSnackbar(`Refreshed ${res.chunks_count} resume sections for AI personalization.`, { variant: 'success' });
                     } catch (err) {
-                      enqueueSnackbar(err instanceof Error ? err.message : 'Re-index failed', { variant: 'error' });
+                      enqueueSnackbar(err instanceof Error ? err.message : 'Refresh failed', { variant: 'error' });
                     } finally {
                       setReindexing(false);
                     }
                   }}
                 >
-                  {reindexing ? 'Indexing...' : 'Re-index RAG'}
+                  {reindexing ? 'Refreshing...' : 'Refresh AI Resume'}
                 </Button>
                 <Button
                   variant="outlined"
