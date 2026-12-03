@@ -14,15 +14,15 @@ router = APIRouter()
 
 @router.post("/import-excel", response_model=ImportExcelResponse)
 async def import_excel_endpoint(
-    file: UploadFile = File(..., description="Excel (.xlsx, .xls) or CSV file containing company and recruiter leads"),
+    file: UploadFile = File(..., description="Excel (.xlsx, .xls), CSV (.csv), or JSON (.json) file containing company and recruiter leads"),
     session: AsyncSession = Depends(get_async_session),
     current_user: User = Depends(get_current_user),
 ):
     filename = file.filename or "leads.xlsx"
-    if not (filename.lower().endswith(".xlsx") or filename.lower().endswith(".xls") or filename.lower().endswith(".csv")):
+    if not filename.lower().endswith((".xlsx", ".xls", ".csv", ".json")):
         raise HTTPException(
             status_code=400,
-            detail="Invalid file format. Please upload an Excel (.xlsx, .xls) or CSV (.csv) file.",
+            detail="Invalid file format. Please upload an Excel (.xlsx, .xls), CSV (.csv), or JSON (.json) file.",
         )
 
     try:
@@ -32,7 +32,7 @@ async def import_excel_endpoint(
     except ValueError as ve:
         raise HTTPException(status_code=422, detail=str(ve))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to process Excel file: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to process import file: {str(e)}")
 
 @router.post("/seed-leads", response_model=ImportExcelResponse)
 async def seed_leads_json_endpoint(

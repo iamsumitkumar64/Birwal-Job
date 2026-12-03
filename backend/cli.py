@@ -143,10 +143,10 @@ def show_stats():
 
 @app.command("import-excel")
 def import_excel(
-    file_path: str = typer.Argument(..., help="Path to Excel (.xlsx, .xls) or CSV (.csv) file to import and seed leads"),
+    file_path: str = typer.Argument(..., help="Path to Excel (.xlsx, .xls), CSV (.csv), or JSON (.json) file to import and seed leads"),
 ):
     """
-    [Command 3] Seed company and HR email leads from an Excel or CSV file.
+    [Command 3] Seed company and HR email leads from an Excel, CSV, or JSON file.
     Only stores leads into database if the email is NOT already present.
     """
     from feature.scraper.import_excel.handler import ImportExcelHandler

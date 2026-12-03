@@ -1,4 +1,5 @@
 import io
+import json
 import re
 import uuid
 from typing import BinaryIO
@@ -27,6 +28,29 @@ class ImportExcelHandler:
             return domain
         return "unknown.com"
 
+    @staticmethod
+    def _load_json_dataframe(file_content: bytes) -> pd.DataFrame | None:
+        """Parse a JSON upload (array of lead objects or {'leads': [...]}) into a DataFrame."""
+        try:
+            payload = json.loads(file_content.decode("utf-8"))
+        except UnicodeDecodeError as exc:
+            raise ValueError("Invalid UTF-8 encoding in JSON file.") from exc
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON file: {exc}") from exc
+
+        if isinstance(payload, dict) and isinstance(payload.get("leads"), list):
+            records = payload["leads"]
+        elif isinstance(payload, list):
+            records = payload
+        else:
+            raise ValueError("JSON file must contain an array of lead objects or a {'leads': [...]} object.")
+
+        if not records:
+            return None
+        if not all(isinstance(item, dict) for item in records):
+            raise ValueError("Each entry in the JSON array must be an object.")
+        return pd.DataFrame(records)
+
     @classmethod
     async def process_file(
         cls,
@@ -36,14 +60,17 @@ class ImportExcelHandler:
         user_id: uuid.UUID | None = None,
     ) -> ImportExcelResponse:
         # Load file into Pandas DataFrame based on extension
-        buffer = io.BytesIO(file_content)
         lower_name = filename.lower()
 
-        if lower_name.endswith(".csv"):
-            df = pd.read_csv(buffer)
+        if lower_name.endswith(".json"):
+            df = cls._load_json_dataframe(file_content)
+            if df is None:
+                return await cls.seed_leads(session, [], total_rows=0, invalid_count=0, user_id=user_id)
+        elif lower_name.endswith(".csv"):
+            df = pd.read_csv(io.BytesIO(file_content))
         else:
             # .xlsx or .xls
-            df = pd.read_excel(buffer)
+            df = pd.read_excel(io.BytesIO(file_content))
 
         # Normalize column mappings
         col_map = {}

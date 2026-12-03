@@ -548,14 +548,14 @@ export function LeadsView() {
             onChange={(_, v: 'file' | 'paste') => setImportTab(v)}
             sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}
           >
-            <Tab value="file" label="Upload Excel / CSV" sx={{ textTransform: 'none' }} />
+            <Tab value="file" label="Upload Excel / CSV / JSON" sx={{ textTransform: 'none' }} />
             <Tab value="paste" label="Paste Emails" sx={{ textTransform: 'none' }} />
           </Tabs>
 
           {importTab === 'file' ? (
             <div>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                Select one or multiple <code>.xlsx</code>, <code>.xls</code>, or <code>.csv</code> batch files. Existing emails are automatically skipped.
+                Select one or multiple <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>, or <code>.json</code> batch files. Existing emails are automatically skipped.
               </Typography>
               <Button component="label" variant="outlined" startIcon={<UploadFileIcon />}>
                 {importFiles.length > 0 ? `${importFiles.length} file(s) selected` : 'Choose Batch File(s)'}
@@ -563,7 +563,7 @@ export function LeadsView() {
                   type="file"
                   hidden
                   multiple
-                  accept=".xlsx,.xls,.csv"
+                  accept=".xlsx,.xls,.csv,.json"
                   onChange={e => setImportFiles(Array.from(e.target.files ?? []))}
                 />
               </Button>
