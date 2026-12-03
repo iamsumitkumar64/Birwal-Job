@@ -48,6 +48,11 @@ export function DiscoverView() {
     return subscribeEvents(evt => {
       if (evt.type === 'discovery:lead_added') {
         setTotalLeads(prev => (prev ?? 0) + 1);
+      } else if (evt.type === 'leads:imported') {
+        const added = Number(evt.data?.imported_count ?? 0);
+        if (added > 0) setTotalLeads(prev => (prev ?? 0) + added);
+      } else if (evt.type === 'leads:suppressed') {
+        setTotalLeads(prev => Math.max(0, (prev ?? 1) - 1));
       }
     });
   }, [subscribeEvents]);

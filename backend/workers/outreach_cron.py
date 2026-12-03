@@ -260,6 +260,18 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                         error_message=err_msg,
                         force_dead=True,
                     )
+                    await publish_event(
+                        session,
+                        user_id,
+                        "outreach:failed",
+                        {
+                            "contact_id": str(item.contact_id),
+                            "email": item.recipient_email,
+                            "mail_status": "FAILED",
+                            "error": err_msg,
+                            "is_dead": True,
+                        },
+                    )
                     ExportExcelHandler.update_lead_email_status(
                         file_path="exports/leads_master.xlsx",
                         email=item.recipient_email,
@@ -377,6 +389,7 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                             "email": item.recipient_email,
                             "mail_status": "FAILED" if outcome == "DEAD" else "PENDING",
                             "error": err_txt,
+                            "is_dead": outcome == "DEAD",
                         },
                     )
                     if is_cred_error:
@@ -452,13 +465,16 @@ async def run_tick() -> tuple[int, int]:
             reclaimed = await OutboxRepository.reclaim_expired_leases(session)
             if reclaimed:
                 logger.info(f"Reclaimed {reclaimed} expired outbox lease(s).")
+                await publish_event(session, None, "outreach:expanded", {"reclaimed_count": reclaimed})
 
             inbox_events = await OutboxRepository.claim_pending_inbox_events(session, limit=20)
             for event in inbox_events:
                 event_id = event.id
+                event_user_id = event.user_id
                 try:
                     expanded = await OutboxRepository.expand_inbox_to_outbox(session, event)
                     logger.info(f"Expanded inbox event {event_id} -> {expanded} outbox task(s).")
+                    await publish_event(session, event_user_id, "outreach:expanded", {"expanded_count": expanded})
                 except Exception as exc:
                     await session.rollback()
                     await session.execute(

@@ -38,6 +38,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [stoppingSearch, setStoppingSearch] = useState(false);
 
   const subscribersRef = useRef<Set<(evt: LiveEvent) => void>>(new Set());
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function subscribeEvents(handler: (evt: LiveEvent) => void) {
     subscribersRef.current.add(handler);
@@ -51,19 +52,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch { /* silent */ }
   }, []);
 
-  useEventSocket(useCallback((evt: LiveEvent) => {
-    if (evt.type === 'cron:status') {
-      const data = evt.data as Partial<OutreachStatus>;
-      setOutreachStatus(prev => prev ? { ...prev, ...data } : (data as OutreachStatus));
-    } else if (evt.type === 'outreach:sent' || evt.type === 'outreach:failed' || evt.type === 'outreach:in_progress') {
+  const scheduleRefreshOutreachStatus = useCallback(() => {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null;
       refreshOutreachStatus();
-    } else if (evt.type === 'crawler:started') {
+    }, 250);
+  }, [refreshOutreachStatus]);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
+
+  const handleSocketEvent = useCallback((evt: LiveEvent) => {
+    if (evt.type === 'cron:status') {
+      const cronPayload = evt.data as unknown as NonNullable<OutreachStatus['cron']>;
+      setOutreachStatus(prev => {
+        if (!prev) {
+          scheduleRefreshOutreachStatus();
+          return prev;
+        }
+        return { ...prev, cron: cronPayload };
+      });
+    } else if (
+      evt.type === 'outreach:queued' ||
+      evt.type === 'outreach:expanded' ||
+      evt.type === 'outreach:in_progress' ||
+      evt.type === 'outreach:sent' ||
+      evt.type === 'outreach:failed' ||
+      evt.type === 'outreach:cancelled' ||
+      evt.type === 'outreach:circuit_breaker' ||
+      evt.type === 'outreach:bounces_synced' ||
+      evt.type === 'settings:updated'
+    ) {
+      scheduleRefreshOutreachStatus();
+    } else if (evt.type === 'discovery:queued' || evt.type === 'discovery:started') {
       setCrawlerRunning(true);
-    } else if (evt.type === 'crawler:stopped' || evt.type === 'crawler:done') {
+    } else if (evt.type === 'discovery:completed') {
       setCrawlerRunning(false);
     }
     subscribersRef.current.forEach(h => h(evt));
-  }, [refreshOutreachStatus]));
+  }, [scheduleRefreshOutreachStatus]);
+
+  const handleSocketReconnect = useCallback(() => {
+    refreshOutreachStatus();
+    api.crawlerStatus().then(st => setCrawlerRunning(st.is_running)).catch(() => {});
+  }, [refreshOutreachStatus]);
+
+  useEventSocket(handleSocketEvent, handleSocketReconnect);
 
   useEffect(() => {
     async function initUser() {

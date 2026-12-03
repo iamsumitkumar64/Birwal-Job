@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from infrastructure.database.config.config import get_async_session
+from infrastructure.events.event_bus import publish_event
 from infrastructure.repository.models import User
 from infrastructure.security.deps import get_current_user
 from feature.scraper.import_excel.dto import (
@@ -28,7 +29,19 @@ async def import_excel_endpoint(
     try:
         content = await file.read()
         user_id = current_user.id if current_user else None
-        return await ImportExcelHandler.process_file(session, content, filename, user_id=user_id)
+        res = await ImportExcelHandler.process_file(session, content, filename, user_id=user_id)
+        if res.imported_count > 0:
+            await publish_event(
+                session,
+                user_id,
+                "leads:imported",
+                {
+                    "imported_count": res.imported_count,
+                    "skipped_existing_count": res.skipped_existing_count,
+                    "invalid_count": res.invalid_count,
+                },
+            )
+        return res
     except ValueError as ve:
         raise HTTPException(status_code=422, detail=str(ve))
     except Exception as e:
@@ -42,4 +55,16 @@ async def seed_leads_json_endpoint(
 ):
     """Programmatic JSON endpoint to seed leads, checking and skipping existing emails."""
     user_id = current_user.id if current_user else None
-    return await ImportExcelHandler.seed_leads(session, request.leads, user_id=user_id)
+    res = await ImportExcelHandler.seed_leads(session, request.leads, user_id=user_id)
+    if res.imported_count > 0:
+        await publish_event(
+            session,
+            user_id,
+            "leads:imported",
+            {
+                "imported_count": res.imported_count,
+                "skipped_existing_count": res.skipped_existing_count,
+                "invalid_count": res.invalid_count,
+            },
+        )
+    return res

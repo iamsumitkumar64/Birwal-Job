@@ -199,11 +199,23 @@ export function LeadsView() {
 
   useEffect(() => {
     return subscribeEvents(evt => {
-      if (['discovery:lead_added', 'outreach:sent', 'outreach:failed', 'outreach:in_progress'].includes(evt.type)) {
+      if (
+        [
+          'discovery:lead_added',
+          'leads:imported',
+          'leads:suppressed',
+          'outreach:sent',
+          'outreach:failed',
+          'outreach:in_progress',
+          'outreach:cancelled',
+          'outreach:bounces_synced',
+        ].includes(evt.type)
+      ) {
         if (!isMobile) fetchLeads();
+        else fetchMobilePage1();
       }
     });
-  }, [subscribeEvents, fetchLeads, isMobile]);
+  }, [subscribeEvents, fetchLeads, fetchMobilePage1, isMobile]);
 
   function handleSort(col: SortKey) {
     if (col === sortBy) {

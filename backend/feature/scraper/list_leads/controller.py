@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from infrastructure.database.config.config import get_async_session
+from infrastructure.events.event_bus import publish_event
 from infrastructure.repository.lead_repo import LeadRepository
 from infrastructure.repository.models import EmailOutbox, HrContact, SuppressedEmail, User
 from infrastructure.repository.suppression_repo import SuppressionRepository
@@ -119,6 +120,12 @@ async def suppress_lead_endpoint(
     lead.verification_status = "BLOCKED"
     await SuppressionRepository.add_suppression(session, lead.email, reason="Suppressed by user", source="manual")
     await session.commit()
+    await publish_event(
+        session,
+        current_user.id,
+        "leads:suppressed",
+        {"contact_id": str(lead.id), "email": lead.email},
+    )
     return {"suppressed": lead.email}
 
 

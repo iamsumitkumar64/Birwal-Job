@@ -3,6 +3,7 @@ import json
 import logging
 import uuid
 from collections import defaultdict
+from datetime import datetime, timezone
 import asyncpg
 from fastapi import WebSocket
 from sqlalchemy import text
@@ -61,6 +62,7 @@ async def publish_event(
     payload = json.dumps({
         "user_id": str(user_id) if user_id else None,
         "type": event_type,
+        "ts": datetime.now(timezone.utc).isoformat(),
         "data": data,
     }, default=str)
     try:
@@ -95,7 +97,7 @@ async def listen_pg_events(stop_event: asyncio.Event) -> None:
         except asyncio.CancelledError:
             break
         except Exception as exc:
-            logger.debug(f"pg_listen reconnecting: {exc}")
+            logger.warning(f"pg_listen reconnecting: {exc}")
             await asyncio.sleep(3.0)
         finally:
             if conn and not conn.is_closed():

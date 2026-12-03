@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from feature.scraper.export_excel.handler import ExportExcelHandler
 from infrastructure.database.config.config import get_async_session
+from infrastructure.events.event_bus import publish_event
 from infrastructure.repository.models import EmailSendLog, HrContact, User
 from infrastructure.repository.suppression_repo import SuppressionRepository
 from infrastructure.security.crypto import decrypt_secret
@@ -106,4 +107,11 @@ async def sync_bounces_endpoint(
         ExportExcelHandler.update_lead_email_status("exports/leads_master.xlsx", addr, "BOUNCED")
 
     await session.commit()
+    if bounced_emails or updated > 0:
+        await publish_event(
+            session,
+            current_user.id,
+            "outreach:bounces_synced",
+            {"bounced_count": len(bounced_emails), "updated_send_logs": updated, "emails": bounced_emails},
+        )
     return {"bounced_addresses_found": len(bounced_emails), "bounced_emails": bounced_emails, "updated_send_logs": updated}

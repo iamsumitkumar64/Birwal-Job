@@ -14,6 +14,7 @@ from infrastructure.database.config.config import settings
 from infrastructure.crawler_client.email_extractor import EmailExtractor
 from infrastructure.email_client.formatter import ensure_html_formatted
 from infrastructure.email_client.smtp_client import EmailClient
+from infrastructure.events.event_bus import publish_event
 from infrastructure.repository.models import EmailTemplate, User
 from infrastructure.repository.outbox_repo import OutboxRepository
 from infrastructure.repository.outreach_repo import OutreachRepository
@@ -138,6 +139,7 @@ class SendEmailsHandler:
             idempotency_key=idem_key,
             payload=payload,
         )
+        await publish_event(session, user_id, "outreach:queued", {"inbox_id": str(event.id)})
         daily_sent = await OutreachRepository.get_daily_sent_count(session, user_id=user_id)
 
         return SendEmailsResponse(

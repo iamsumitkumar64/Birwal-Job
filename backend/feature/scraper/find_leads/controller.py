@@ -57,6 +57,7 @@ async def find_leads_endpoint(
         export_excel_after=request.export_excel_after,
         status="QUEUED",
     )
+    await publish_event(session, current_user.id, "discovery:queued", {"job_id": str(job.id), "is_running": True})
     total = await LeadRepository.count_leads(session)
     return FindLeadsResponse(
         scraped_new_leads=0,

@@ -37,8 +37,9 @@ import SearchIcon from '@mui/icons-material/Search';
 import SendIcon from '@mui/icons-material/Send';
 import SyncIcon from '@mui/icons-material/Sync';
 import { useSnackbar } from 'notistack';
-import { api, getToken, Lead, OutreachStatus, User } from '@/lib/api';
-import { LiveEvent, useEventSocket } from '@/lib/useEventSocket';
+import { api, getToken, Lead, User } from '@/lib/api';
+import { LiveEvent } from '@/lib/useEventSocket';
+import { useAppContext } from '@/components/AppShell';
 import { JobsStatusBar } from './JobsStatusBar';
 import { SendEmailsDrawer } from './SendEmailsDrawer';
 import styles from './WorkspaceView.module.css';
@@ -95,6 +96,12 @@ export function WorkspaceView({
   onOpenSettings: () => void;
 }) {
   const { enqueueSnackbar } = useSnackbar();
+  const {
+    outreachStatus,
+    crawlerRunning,
+    refreshOutreachStatus: loadOutreachStatus,
+    subscribeEvents,
+  } = useAppContext();
   const isSmallScreen = useMediaQuery('(max-width:768px)');
 
   const [rolesText, setRolesText] = useState(
@@ -105,7 +112,6 @@ export function WorkspaceView({
   );
   const [targetLeads, setTargetLeads] = useState(user.discovery_target_leads || 50);
   const [startingDiscovery, setStartingDiscovery] = useState(false);
-  const [crawlerRunning, setCrawlerRunning] = useState(false);
 
   const [leads, setLeads] = useState<Lead[]>([]);
   const [total, setTotal] = useState(0);
@@ -122,7 +128,6 @@ export function WorkspaceView({
   const [leadsError, setLeadsError] = useState<string | null>(null);
 
   const [sendDrawerOpen, setSendDrawerOpen] = useState(false);
-  const [outreachStatus, setOutreachStatus] = useState<OutreachStatus | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [subject, setSubject] = useState(DEFAULT_SUBJECT);
   const [bodyHtml, setBodyHtml] = useState(DEFAULT_BODY);
@@ -209,14 +214,6 @@ export function WorkspaceView({
     }
   };
 
-  const loadOutreachStatus = useCallback(async () => {
-    try {
-      setOutreachStatus(await api.outreachStatus());
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
   const refreshPreview = useCallback(async (subj: string, body: string) => {
     try {
       const res = await api.previewEmail({
@@ -245,7 +242,6 @@ export function WorkspaceView({
 
   useEffect(() => {
     loadOutreachStatus();
-    api.crawlerStatus().then((st) => setCrawlerRunning(st.is_running)).catch(() => {});
     api
       .listTemplates()
       .then((res) => {
@@ -267,9 +263,7 @@ export function WorkspaceView({
 
   const handleSocketEvent = useCallback((evt: LiveEvent) => {
     const d = evt.data || {};
-    if (evt.type === 'discovery:started') {
-      setCrawlerRunning(true);
-    } else if (evt.type === 'discovery:lead_added') {
+    if (evt.type === 'discovery:lead_added') {
       const newLead = d as unknown as Lead;
       setLeads((prev) => {
         if (prev.some((l) => l.id === newLead.id || l.email === newLead.email)) return prev;
@@ -277,36 +271,25 @@ export function WorkspaceView({
       });
       setTotal((t) => t + 1);
     } else if (evt.type === 'discovery:completed') {
-      setCrawlerRunning(false);
       enqueueSnackbar(`Search finished: ${String(d.scraped_new_leads ?? 0)} new verified HR email(s).`, { variant: 'success' });
+    } else if (evt.type === 'leads:imported') {
+      loadLeads();
+    } else if (evt.type === 'leads:suppressed') {
+      const cid = String(d.contact_id || '');
+      setLeads((prev) => prev.filter((l) => l.id !== cid));
+      setTotal((t) => Math.max(0, t - 1));
     } else if (evt.type === 'outreach:in_progress') {
       const cid = String(d.contact_id || '');
       const em = String(d.email || '');
       setLeads((prev) =>
         prev.map((l) => (l.id === cid || l.email === em ? { ...l, mail_status: 'IN_PROGRESS' } : l))
       );
-      setOutreachStatus((prev) => (prev ? { ...prev, locked: prev.locked + 1 } : prev));
     } else if (evt.type === 'outreach:sent') {
       const cid = String(d.contact_id || '');
       const em = String(d.email || '');
       const sentAt = d.sent_at ? String(d.sent_at) : new Date().toISOString();
       setLeads((prev) =>
         prev.map((l) => (l.id === cid || l.email === em ? { ...l, mail_status: 'SENT', mail_sent_at: sentAt } : l))
-      );
-      setOutreachStatus((prev) =>
-        prev
-          ? {
-              ...prev,
-              daily_sent: prev.daily_sent + 1,
-              sent: prev.sent + 1,
-              locked: Math.max(0, prev.locked - 1),
-              pending: Math.max(0, prev.pending - 1),
-            }
-          : prev
-      );
-    } else if (evt.type === 'outreach:cancelled') {
-      setOutreachStatus((prev) =>
-        prev ? { ...prev, pending: 0, pending_inbox: 0 } : prev
       );
     } else if (evt.type === 'outreach:failed') {
       const cid = String(d.contact_id || '');
@@ -315,39 +298,17 @@ export function WorkspaceView({
       setLeads((prev) =>
         prev.map((l) => (l.id === cid || l.email === em ? { ...l, mail_status: nextStatus } : l))
       );
+    } else if (evt.type === 'outreach:bounces_synced') {
+      loadLeads();
     } else if (evt.type === 'outreach:circuit_breaker') {
       const reason = String(d.circuit_breaker_reason || 'Paused for safety');
-      setOutreachStatus((prev) =>
-        prev
-          ? {
-              ...prev,
-              cooldown_until: d.cooldown_until ? String(d.cooldown_until) : null,
-              circuit_breaker_reason: reason,
-            }
-          : prev
-      );
       enqueueSnackbar(reason, { variant: 'warning' });
-    } else if (evt.type === 'cron:status') {
-      const cronPayload = d as unknown as NonNullable<OutreachStatus['cron']>;
-      setOutreachStatus((prev) =>
-        prev
-          ? { ...prev, cron: cronPayload }
-          : {
-              pending_inbox: 0,
-              pending: 0,
-              locked: 0,
-              sent: 0,
-              dead: 0,
-              cancelled: 0,
-              daily_sent: 0,
-              daily_limit: 100,
-              cron: cronPayload,
-            }
-      );
     }
-  }, [enqueueSnackbar]);
+  }, [enqueueSnackbar, loadLeads]);
 
-  useEventSocket(handleSocketEvent);
+  useEffect(() => {
+    return subscribeEvents(handleSocketEvent);
+  }, [subscribeEvents, handleSocketEvent]);
 
   async function handleFindEmails(e: React.FormEvent) {
     e.preventDefault();
@@ -361,7 +322,6 @@ export function WorkspaceView({
         target_leads: targetLeads,
       });
       enqueueSnackbar(res.message, { variant: 'success' });
-      setCrawlerRunning(true);
     } catch (err) {
       enqueueSnackbar(err instanceof Error ? err.message : 'Failed to start search', { variant: 'error' });
     } finally {
@@ -386,7 +346,6 @@ export function WorkspaceView({
     setStoppingSearch(true);
     try {
       await api.cancelCrawler();
-      setCrawlerRunning(false);
       enqueueSnackbar('HR email search stopped.', { variant: 'info' });
     } catch (err) {
       enqueueSnackbar(err instanceof Error ? err.message : 'Failed to stop search', { variant: 'error' });

@@ -19,9 +19,14 @@ function getWsUrl(token: string): string {
   return `${proto}//${host}:8005/ws/events?token=${encodeURIComponent(token)}`;
 }
 
-export function useEventSocket(onEvent: (evt: LiveEvent) => void) {
+export function useEventSocket(
+  onEvent: (evt: LiveEvent) => void,
+  onReconnect?: () => void
+) {
   const handlerRef = useRef(onEvent);
   handlerRef.current = onEvent;
+  const reconnectRef = useRef(onReconnect);
+  reconnectRef.current = onReconnect;
 
   useEffect(() => {
     const token = getToken();
@@ -38,7 +43,11 @@ export function useEventSocket(onEvent: (evt: LiveEvent) => void) {
       ws = new WebSocket(getWsUrl(currentToken));
 
       ws.onopen = () => {
+        const wasReconnect = attempt > 0;
         attempt = 0;
+        if (wasReconnect && reconnectRef.current) {
+          reconnectRef.current();
+        }
       };
 
       ws.onmessage = (msg) => {

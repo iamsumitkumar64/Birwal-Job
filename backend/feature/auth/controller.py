@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from feature.auth.dto import AuthResponse, LoginRequest, RegisterRequest, UpdateProfileRequest, UserResponse
 from infrastructure.ai import is_ai_configured
 from infrastructure.database.config.config import get_async_session
+from infrastructure.events.event_bus import publish_event
 from infrastructure.repository.models import User
 from infrastructure.repository.vector_repo import VectorRepository
 from infrastructure.security.crypto import decrypt_secret, encrypt_secret
@@ -166,4 +167,14 @@ async def update_profile(
     session.add(current_user)
     await session.commit()
     await session.refresh(current_user)
+    await publish_event(
+        session,
+        current_user.id,
+        "settings:updated",
+        {
+            "daily_limit": current_user.daily_limit,
+            "min_delay_seconds": current_user.min_delay_seconds,
+            "max_delay_seconds": current_user.max_delay_seconds,
+        },
+    )
     return UserResponse.from_user(current_user)
