@@ -125,3 +125,22 @@ async def test_extract_hr_emails_with_llm_obfuscated_and_no_fabrication():
          patch("infrastructure.ai.generate_structured", return_value=_FakeResp()):
         results = await EmailExtractor.extract_hr_emails_with_llm(html)
     assert results == [("hr@acme.io", 100)]
+
+
+@pytest.mark.asyncio
+async def test_smtp_probe_treats_spamhaus_policy_block_as_mx_only():
+    import infrastructure.crawler_client.email_extractor as ee_mod
+
+    ee_mod._port25_blocked_until = 0.0
+    smtp_spamhaus = MagicMock()
+    smtp_spamhaus.__enter__.return_value = smtp_spamhaus
+    smtp_spamhaus.rcpt.side_effect = [
+        (550, b"5.7.1 Service unavailable, Client host [182.68.167.192] blocked using Spamhaus"),
+        (550, b"5.7.1 Service unavailable, Client host [182.68.167.192] blocked using Spamhaus"),
+    ]
+    with patch("smtplib.SMTP", return_value=smtp_spamhaus):
+        st, reason = await EmailExtractor.probe_smtp_mailbox("hr@acme.io", ["mx.acme.io"])
+        assert st == "EXTRACTED_MX_ONLY"
+        assert "blocked" in reason.lower()
+    ee_mod._port25_blocked_until = 0.0
+

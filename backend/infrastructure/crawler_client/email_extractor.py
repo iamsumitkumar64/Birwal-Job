@@ -237,6 +237,14 @@ class EmailExtractor:
                             return "VERIFIED_MAILBOX", None
                         if code_target in (550, 551, 553, 554):
                             detail = msg_target.decode("utf-8", errors="ignore") if isinstance(msg_target, bytes) else str(msg_target)
+                            detail_lower = detail.lower()
+                            policy_tokens = (
+                                "5.7.1", "spamhaus", "blocked", "blacklist", "rbl",
+                                "client host", "service unavailable", "access denied",
+                                "relay", "localdomain", "helo", "spf", "dmarc", "reputation",
+                            )
+                            if any(tok in detail_lower for tok in policy_tokens):
+                                return "PORT25_UNREACHABLE", f"SMTP probe blocked by IP/policy ({code_target}); MX verified"
                             return "INVALID_MAILBOX", f"SMTP rejected mailbox ({code_target}): {detail}"
                         return "EXTRACTED_MX_ONLY", f"SMTP inconclusive ({code_target})"
                 except (smtplib.SMTPException, OSError, TimeoutError):

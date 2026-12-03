@@ -54,6 +54,31 @@ USER_COLUMNS_MIGRATION = [
     """,
 ]
 
+FALSE_PROBE_CLEANUP = [
+    """
+    DELETE FROM suppressed_emails
+    WHERE source = 'pre_send'
+      AND (
+        reason ILIKE '%spamhaus%'
+        OR reason ILIKE '%client host%'
+        OR reason ILIKE '%5.7.1%'
+        OR reason ILIKE '%service unavailable%'
+        OR reason ILIKE '%localdomain%'
+      );
+    """,
+    """
+    DELETE FROM email_send_logs
+    WHERE status = 'FAILED'
+      AND (
+        error_message ILIKE '%spamhaus%'
+        OR error_message ILIKE '%client host%'
+        OR error_message ILIKE '%5.7.1%'
+        OR error_message ILIKE '%service unavailable%'
+        OR error_message ILIKE '%localdomain%'
+      );
+    """,
+]
+
 def init_db_sync():
     """Create all tables synchronously (useful for setup scripts)."""
     print("Creating all tables in database...")
@@ -64,6 +89,8 @@ def init_db_sync():
     with sync_engine.connect() as conn:
         for stmt in USER_COLUMNS_MIGRATION:
             conn.execute(text(stmt))
+        for stmt in FALSE_PROBE_CLEANUP:
+            conn.execute(text(stmt))
         conn.commit()
     print("Tables created successfully!")
 
@@ -73,6 +100,8 @@ async def init_db_async():
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
         await conn.run_sync(Base.metadata.create_all)
         for stmt in USER_COLUMNS_MIGRATION:
+            await conn.execute(text(stmt))
+        for stmt in FALSE_PROBE_CLEANUP:
             await conn.execute(text(stmt))
     print("Async tables created successfully!")
 

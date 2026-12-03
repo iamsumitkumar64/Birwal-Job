@@ -241,14 +241,15 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                         sender_github=context["sender_github"],
                     )
 
-                # Blacklist + pre-send deliverability check (typo, MX, SMTP RCPT TO)
+                # Blacklist + pre-send deliverability check (typo, MX, optional SMTP RCPT TO)
                 suppressed, sup_reason = await SuppressionRepository.is_suppressed(session, item.recipient_email)
-                is_valid, reason, _ = await EmailExtractor.validate_email_deliverability(item.recipient_email, check_smtp=True)
+                is_valid, reason, v_status = await EmailExtractor.validate_email_deliverability(item.recipient_email, check_smtp=True)
                 if suppressed or not is_valid:
                     failed_count += 1
                     err_msg = f"Skipped (pre-send check): {sup_reason or reason}"
                     logger.warning(f"{item.recipient_email}: {err_msg}")
-                    await SuppressionRepository.add_suppression(session, item.recipient_email, reason=err_msg, source="pre_send")
+                    if not suppressed and v_status in {"INVALID_MAILBOX", "BLOCKED"}:
+                        await SuppressionRepository.add_suppression(session, item.recipient_email, reason=err_msg, source="pre_send")
                     await OutboxRepository.mark_outbox_retry_or_dead(
                         session=session,
                         outbox_id=item.id,
