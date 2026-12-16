@@ -1,3 +1,4 @@
+import os
 from typing import Literal
 from pydantic import BaseModel, Field
 
@@ -20,7 +21,12 @@ class SendEmailsRequest(BaseModel):
 
     # Outreach Execution parameters
     lead_ids: list[str] | None = Field(default=None, description="Specific lead UUIDs to target")
-    daily_limit: int = Field(default=100, ge=1, le=150, description="Max emails to send today (capped at 150)")
+    daily_limit: int = Field(
+        default_factory=lambda: int(os.getenv("DAILY_EMAIL_LIMIT", "350")),
+        ge=1,
+        le=1000,
+        description="Max emails to send today",
+    )
     min_delay_seconds: int = Field(default=35, ge=35, description="Minimum randomized wait between emails (35s+)")
     max_delay_seconds: int = Field(default=75, ge=35, description="Maximum randomized wait between emails")
     resume_path: str = Field(default="assets/resumes/resume.pdf", description="Path to your PDF resume")
