@@ -48,9 +48,15 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                 active_user = (await session.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
 
             now = datetime.now(timezone.utc)
-            if active_user and active_user.cooldown_until and active_user.cooldown_until > now:
-                logger.warning(f"Circuit breaker active for user {user_id} until {active_user.cooldown_until}; skipping tick.")
-                return 0, 0
+            if active_user and active_user.cooldown_until:
+                if active_user.cooldown_until > now:
+                    logger.warning(f"Circuit breaker active for user {user_id} until {active_user.cooldown_until}; skipping tick.")
+                    return 0, 0
+                active_user.consecutive_failures = 0
+                active_user.cooldown_until = None
+                active_user.circuit_breaker_reason = None
+                await session.commit()
+                logger.info(f"Circuit breaker cooldown expired for user {user_id}; reset consecutive_failures to 0.")
 
             daily_limit = active_user.daily_limit if (active_user and active_user.daily_limit) else 250
             min_delay = max(35, active_user.min_delay_seconds if active_user and active_user.min_delay_seconds else 35)
@@ -102,7 +108,9 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
 
             logger.info(f"Claimed {len(items)} outbox email(s) for user={user_id} (batch_size={batch_size}).")
 
-            for idx, item in enumerate(items):
+            processed_ids: set[uuid.UUID] = set()
+            try:
+              for idx, item in enumerate(items):
                 payload = item.inbox.payload if item.inbox and item.inbox.payload else {}
                 item_min_delay = max(35, int(payload.get("min_delay_seconds") or min_delay))
                 item_max_delay = max(item_min_delay, int(payload.get("max_delay_seconds") or max_delay))
@@ -112,6 +120,7 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                 if current_daily >= daily_limit:
                     logger.info(f"User {user_id} hit daily limit ({daily_limit}).")
                     break
+                processed_ids.add(item.id)
 
                 sender_email = (payload.get("sender_email") or (active_user.smtp_email if active_user else None) or settings.MAIL_USERNAME or "").strip()
                 sender_password = (decrypt_secret(payload.get("sender_password_enc", "")) or (
@@ -277,24 +286,6 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                         email=item.recipient_email,
                         status="FAILED",
                     )
-                    if active_user:
-                        active_user.consecutive_failures += 1
-                        if active_user.consecutive_failures >= 3:
-                            active_user.cooldown_until = datetime.now(timezone.utc) + timedelta(minutes=15)
-                            active_user.circuit_breaker_reason = "3 consecutive invalid/bounced recipients; paused 15 minutes"
-                            await session.commit()
-                            await publish_event(
-                                session,
-                                user_id,
-                                "outreach:circuit_breaker",
-                                {
-                                    "cooldown_until": active_user.cooldown_until.isoformat(),
-                                    "circuit_breaker_reason": active_user.circuit_breaker_reason,
-                                },
-                            )
-                            logger.error(f"Circuit breaker tripped for user={user_id}: {active_user.circuit_breaker_reason}")
-                            break
-                        await session.commit()
                     continue
 
                 try:
@@ -418,6 +409,12 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                     delay = random.randint(item_min_delay, max(item_min_delay, item_max_delay))
                     logger.info(f"Throttling {delay}s before next email for user={user_id}...")
                     await asyncio.sleep(delay)
+            finally:
+                unprocessed_ids = [it.id for it in items if it.id not in processed_ids]
+                if unprocessed_ids:
+                    released = await OutboxRepository.release_locked_items(session, unprocessed_ids)
+                    if released:
+                        logger.info(f"Released {released} unprocessed locked outbox item(s) for user={user_id}.")
 
     return sent_count, failed_count
 

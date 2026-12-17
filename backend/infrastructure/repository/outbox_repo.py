@@ -512,3 +512,17 @@ class OutboxRepository:
         await session.commit()
         return res.rowcount or 0
 
+    @staticmethod
+    async def release_locked_items(session: AsyncSession, outbox_ids: list[uuid.UUID]) -> int:
+        """Release unprocessed LOCKED outbox rows back to PENDING without incrementing attempts."""
+        if not outbox_ids:
+            return 0
+        res = await session.execute(
+            update(EmailOutbox)
+            .where(EmailOutbox.id.in_(outbox_ids))
+            .where(EmailOutbox.status == "LOCKED")
+            .values(status="PENDING", locked_by=None, locked_until=None)
+        )
+        await session.commit()
+        return res.rowcount or 0
+
