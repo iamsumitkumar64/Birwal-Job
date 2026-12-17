@@ -48,7 +48,7 @@ export function SendEmailsDrawer({
 }: SendEmailsDrawerProps) {
   const subjectError = !subject.trim() ? 'Subject cannot be empty.' : '';
   const bodyError = bodyHtml.trim().length < 10 ? 'Email body must be at least 10 characters.' : '';
-  const dailyLimitError = dailyLimit < 1 || dailyLimit > 150 ? 'Must be between 1 and 150.' : '';
+  const dailyLimitError = dailyLimit < 1 || dailyLimit > 1000 ? 'Must be between 1 and 1000.' : '';
   const minDelayError = minDelay < 35 ? 'Minimum 35s required.' : '';
   const maxDelayError = maxDelay < Math.max(35, minDelay) ? 'Must be >= min delay.' : '';
   const hasValidationError = Boolean(subjectError || bodyError || dailyLimitError || minDelayError || maxDelayError);
@@ -95,10 +95,10 @@ export function SendEmailsDrawer({
 
             <div className={styles.gridThree}>
               <TextField
-                label="Daily limit (max 150)"
+                label="Daily limit (max 1000)"
                 type="number"
                 size="small"
-                slotProps={{ htmlInput: { min: 1, max: 150 } }}
+                slotProps={{ htmlInput: { min: 1, max: 1000 } }}
                 value={dailyLimit}
                 onChange={(e) => onDailyLimitChange(Number(e.target.value))}
                 error={Boolean(dailyLimitError)}

@@ -24,9 +24,9 @@ class UpdateProfileRequest(BaseModel):
     smtp_port: int | None = None
     smtp_email: str | None = None
     smtp_password: str | None = None
-    daily_limit: int | None = None
-    min_delay_seconds: int | None = None
-    max_delay_seconds: int | None = None
+    daily_limit: int | None = Field(default=None, ge=1, le=1000)
+    min_delay_seconds: int | None = Field(default=None, ge=35)
+    max_delay_seconds: int | None = Field(default=None, ge=35)
     job_portals: str | None = None
     discovery_roles: str | None = None
     discovery_cities: str | None = None

@@ -152,9 +152,12 @@ async def update_profile(
     if body.daily_limit is not None:
         current_user.daily_limit = body.daily_limit
     if body.min_delay_seconds is not None:
-        current_user.min_delay_seconds = body.min_delay_seconds
+        current_user.min_delay_seconds = max(35, body.min_delay_seconds)
     if body.max_delay_seconds is not None:
-        current_user.max_delay_seconds = body.max_delay_seconds
+        min_d = current_user.min_delay_seconds or 35
+        current_user.max_delay_seconds = max(min_d, body.max_delay_seconds)
+    elif body.min_delay_seconds is not None and current_user.max_delay_seconds is not None:
+        current_user.max_delay_seconds = max(current_user.min_delay_seconds, current_user.max_delay_seconds)
     if body.job_portals is not None:
         current_user.job_portals = body.job_portals.strip() or "getclera.com, wellfound.com, naukri.com"
     if body.discovery_roles is not None:

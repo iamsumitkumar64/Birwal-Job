@@ -110,6 +110,12 @@ class SendEmailsHandler:
                     "SMTP credentials missing. Please add your Gmail address and 16-character App Password in Settings before starting outreach."
                 )
 
+        effective_daily_limit = (
+            request.daily_limit
+            if request.daily_limit is not None
+            else (active_user.daily_limit if active_user and active_user.daily_limit else 250)
+        )
+
         payload = {
             "sender_email": sender_email,
             "sender_password_enc": encrypt_secret(sender_password),
@@ -124,7 +130,7 @@ class SendEmailsHandler:
             "custom_subject": request.custom_subject,
             "custom_body_html": request.custom_body_html,
             "lead_ids": request.lead_ids,
-            "daily_limit": request.daily_limit,
+            "daily_limit": effective_daily_limit,
             "min_delay_seconds": request.min_delay_seconds,
             "max_delay_seconds": request.max_delay_seconds,
             "resume_path": request.resume_path,
@@ -253,9 +259,14 @@ class SendEmailsHandler:
                 resume_to_send = resume_abs_path
                 resume_display_name = os.path.basename(resume_to_send)
 
+        effective_daily_limit = (
+            request.daily_limit
+            if request.daily_limit is not None
+            else (active_user.daily_limit if active_user and active_user.daily_limit else 250)
+        )
         current_daily_sent = await OutreachRepository.get_daily_sent_count(session, user_id=user_id)
         sender_display = request.sender_email or "default configured SMTP"
-        console.print(f"[bold green]Starting Dynamic Email Outreach Engine...[/bold green] Sender: {sender_display} | Daily sent today: {current_daily_sent}/{request.daily_limit}")
+        console.print(f"[bold green]Starting Dynamic Email Outreach Engine...[/bold green] Sender: {sender_display} | Daily sent today: {current_daily_sent}/{effective_daily_limit}")
 
         # Ensure single master Excel file is initialized and synced with DB
         try:
@@ -266,8 +277,8 @@ class SendEmailsHandler:
         while True:
             # Check daily rate limit
             current_daily_sent = await OutreachRepository.get_daily_sent_count(session, user_id=user_id)
-            if current_daily_sent >= request.daily_limit:
-                console.print(f"[bold yellow]Daily sending limit of {request.daily_limit} reached. Pausing until tomorrow.[/bold yellow]")
+            if current_daily_sent >= effective_daily_limit:
+                console.print(f"[bold yellow]Daily sending limit of {effective_daily_limit} reached. Pausing until tomorrow.[/bold yellow]")
                 break
 
             # Fetch next pending recipient with concurrency lock
@@ -420,6 +431,6 @@ class SendEmailsHandler:
             sent_count=sent_count,
             failed_count=failed_count,
             daily_total_sent=final_daily_total,
-            message=f"Dispatched {sent_count} emails ({failed_count} failed). Total sent today: {final_daily_total}/{request.daily_limit}."
+            message=f"Dispatched {sent_count} emails ({failed_count} failed). Total sent today: {final_daily_total}/{effective_daily_limit}."
         )
 

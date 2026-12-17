@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useAppContext } from '@/components/AppShell';
 import {
   Button,
   Chip,
@@ -59,6 +60,7 @@ export function JobsStatusBar({
   onClearQueue,
   onStopSearch,
 }: JobsStatusBarProps) {
+  const { user } = useAppContext();
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [confirmAction, setConfirmAction] = useState<'stop_search' | 'clear_queue' | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -71,7 +73,7 @@ export function JobsStatusBar({
   const queuedCount = (outreachStatus?.pending || 0) + (outreachStatus?.pending_inbox || 0);
   const activeSending = outreachStatus?.locked || 0;
   const sentToday = outreachStatus?.daily_sent || 0;
-  const dailyLimit = outreachStatus?.daily_limit || 100;
+  const dailyLimit = outreachStatus?.daily_limit ?? user?.daily_limit ?? null;
   const deadCount = outreachStatus?.dead || 0;
   const minDelay = outreachStatus?.min_delay_seconds ?? 35;
   const maxDelay = outreachStatus?.max_delay_seconds ?? 75;
@@ -159,7 +161,7 @@ export function JobsStatusBar({
           <Chip
             size="small"
             variant="outlined"
-            label={`Sent Today: ${sentToday} of ${dailyLimit}`}
+            label={dailyLimit !== null ? `Sent Today: ${sentToday} of ${dailyLimit}` : `Sent Today: ${sentToday}`}
           />
           {deadCount > 0 && (
             <Chip size="small" variant="outlined" color="error" label={`Failed: ${deadCount}`} />

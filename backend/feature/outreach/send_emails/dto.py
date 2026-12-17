@@ -1,6 +1,5 @@
-import os
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 class SendEmailsRequest(BaseModel):
     # Dynamic SMTP Credentials & Sender Profile
@@ -21,11 +20,11 @@ class SendEmailsRequest(BaseModel):
 
     # Outreach Execution parameters
     lead_ids: list[str] | None = Field(default=None, description="Specific lead UUIDs to target")
-    daily_limit: int = Field(
-        default_factory=lambda: int(os.getenv("DAILY_EMAIL_LIMIT", "350")),
+    daily_limit: int | None = Field(
+        default=None,
         ge=1,
         le=1000,
-        description="Max emails to send today",
+        description="Max emails to send today (defaults to user's DB setting when omitted)",
     )
     min_delay_seconds: int = Field(default=35, ge=35, description="Minimum randomized wait between emails (35s+)")
     max_delay_seconds: int = Field(default=75, ge=35, description="Maximum randomized wait between emails")
@@ -33,6 +32,12 @@ class SendEmailsRequest(BaseModel):
     target_role: str | None = Field(default=None, description="Job role you are applying for")
     send_order: Literal["newest", "oldest"] = Field(default="newest", description="Send to newest/fresh leads first or oldest first")
     idempotency_key: str | None = Field(default=None, description="Optional client idempotency key")
+
+    @model_validator(mode="after")
+    def _validate_delay_range(self) -> "SendEmailsRequest":
+        if self.max_delay_seconds < self.min_delay_seconds:
+            raise ValueError("max_delay_seconds must be >= min_delay_seconds")
+        return self
 
 class SendEmailsResponse(BaseModel):
     inbox_id: str | None = None
@@ -67,7 +72,7 @@ class OutreachStatusResponse(BaseModel):
     dead: int = 0
     cancelled: int = 0
     daily_sent: int = 0
-    daily_limit: int = 100
+    daily_limit: int = 250
     min_delay_seconds: int = 35
     max_delay_seconds: int = 75
     next_retry_at: str | None = None

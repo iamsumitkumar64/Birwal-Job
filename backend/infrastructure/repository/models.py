@@ -68,7 +68,7 @@ class User(Base):
     smtp_port: Mapped[int | None] = mapped_column(Integer, default=587, nullable=True)
     smtp_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     smtp_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    daily_limit: Mapped[int | None] = mapped_column(Integer, default=100, nullable=True)
+    daily_limit: Mapped[int | None] = mapped_column(Integer, default=250, nullable=True)
     min_delay_seconds: Mapped[int | None] = mapped_column(Integer, default=35, nullable=True)
     max_delay_seconds: Mapped[int | None] = mapped_column(Integer, default=75, nullable=True)
     consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)

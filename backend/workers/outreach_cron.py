@@ -52,8 +52,7 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                 logger.warning(f"Circuit breaker active for user {user_id} until {active_user.cooldown_until}; skipping tick.")
                 return 0, 0
 
-            max_daily_cap = int(os.getenv("DAILY_EMAIL_LIMIT", "350"))
-            daily_limit = min(max_daily_cap, active_user.daily_limit if active_user and active_user.daily_limit else max_daily_cap)
+            daily_limit = active_user.daily_limit if (active_user and active_user.daily_limit) else 250
             min_delay = max(35, active_user.min_delay_seconds if active_user and active_user.min_delay_seconds else 35)
             max_delay = max(min_delay, active_user.max_delay_seconds if active_user and active_user.max_delay_seconds else 75)
 
@@ -107,12 +106,11 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                 payload = item.inbox.payload if item.inbox and item.inbox.payload else {}
                 item_min_delay = max(35, int(payload.get("min_delay_seconds") or min_delay))
                 item_max_delay = max(item_min_delay, int(payload.get("max_delay_seconds") or max_delay))
-                item_daily_limit = min(max_daily_cap, int(payload.get("daily_limit") or daily_limit))
 
-                # Re-check daily limit in case payload had a lower cap
+                # Always enforce live DB daily_limit so updating users.daily_limit applies to queued batches
                 current_daily = await OutreachRepository.get_daily_sent_count(session, user_id=user_id)
-                if current_daily >= item_daily_limit:
-                    logger.info(f"User {user_id} hit payload daily limit ({item_daily_limit}).")
+                if current_daily >= daily_limit:
+                    logger.info(f"User {user_id} hit daily limit ({daily_limit}).")
                     break
 
                 sender_email = (payload.get("sender_email") or (active_user.smtp_email if active_user else None) or settings.MAIL_USERNAME or "").strip()

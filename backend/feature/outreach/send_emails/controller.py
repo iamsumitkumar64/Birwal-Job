@@ -33,7 +33,7 @@ async def outreach_status_endpoint(
     current_user: User = Depends(get_current_user),
 ):
     user_id = current_user.id if current_user else None
-    daily_limit = current_user.daily_limit if current_user else 100
+    daily_limit = current_user.daily_limit if (current_user and current_user.daily_limit is not None) else 250
     data = await OutboxRepository.get_user_outbox_status(session, user_id=user_id, daily_limit=daily_limit)
     return OutreachStatusResponse(**data)
 

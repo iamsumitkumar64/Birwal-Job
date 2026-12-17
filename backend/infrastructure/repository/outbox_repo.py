@@ -332,7 +332,7 @@ class OutboxRepository:
     async def get_user_outbox_status(
         session: AsyncSession,
         user_id: uuid.UUID | None,
-        daily_limit: int = 50,
+        daily_limit: int = 250,
     ) -> dict:
         """Return live outbox counts and daily sent quota for a user."""
         stmt = select(EmailOutbox.status, func.count(EmailOutbox.id)).group_by(EmailOutbox.status)
@@ -366,9 +366,12 @@ class OutboxRepository:
         circuit_breaker_reason = None
         min_delay_seconds = 35
         max_delay_seconds = 75
+        resolved_daily_limit = daily_limit if daily_limit is not None else 250
         if user_id is not None:
             u_row = (await session.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
             if u_row:
+                if u_row.daily_limit is not None:
+                    resolved_daily_limit = u_row.daily_limit
                 min_delay_seconds = max(35, u_row.min_delay_seconds or 35)
                 max_delay_seconds = max(min_delay_seconds, u_row.max_delay_seconds or 75)
                 if u_row.cooldown_until and u_row.cooldown_until > now:
@@ -402,7 +405,7 @@ class OutboxRepository:
             "dead": counts.get("DEAD", 0),
             "cancelled": counts.get("CANCELLED", 0),
             "daily_sent": daily_sent,
-            "daily_limit": daily_limit,
+            "daily_limit": resolved_daily_limit,
             "min_delay_seconds": min_delay_seconds,
             "max_delay_seconds": max_delay_seconds,
             "next_retry_at": next_retry_at,

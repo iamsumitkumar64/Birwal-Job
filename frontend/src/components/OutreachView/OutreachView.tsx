@@ -16,7 +16,7 @@ import { useSnackbar } from 'notistack';
 import styles from './OutreachView.module.css';
 
 export function OutreachView() {
-  const { user } = useAppContext();
+  const { user, setUser, refreshOutreachStatus } = useAppContext();
   const { enqueueSnackbar } = useSnackbar();
   const router = useRouter();
 
@@ -24,9 +24,15 @@ export function OutreachView() {
   const [body, setBody] = useState('');
   const [templateId, setTemplateId] = useState<string | null>(null);
 
-  const [dailyLimit, setDailyLimit] = useState(String(user?.daily_limit ?? 100));
+  const [dailyLimit, setDailyLimit] = useState(String(user?.daily_limit ?? 250));
   const [minDelay, setMinDelay] = useState(String(user?.min_delay_seconds ?? 35));
   const [maxDelay, setMaxDelay] = useState(String(user?.max_delay_seconds ?? 75));
+
+  useEffect(() => {
+    if (user?.daily_limit != null) setDailyLimit(String(user.daily_limit));
+    if (user?.min_delay_seconds != null) setMinDelay(String(user.min_delay_seconds));
+    if (user?.max_delay_seconds != null) setMaxDelay(String(user.max_delay_seconds));
+  }, [user?.daily_limit, user?.min_delay_seconds, user?.max_delay_seconds]);
 
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewSubject, setPreviewSubject] = useState<string | null>(null);
@@ -44,9 +50,9 @@ export function OutreachView() {
 
   const subjectError = subject.trim() === '' ? 'Subject is required' : '';
   const bodyError = body.trim() === '' ? 'Email body is required' : '';
-  const dailyLimitError = isNaN(dailyNum) || dailyNum < 1 || dailyNum > 500 ? 'Must be 1–500' : '';
-  const minDelayError = isNaN(minNum) || minNum < 10 ? 'Min 10 seconds' : '';
-  const maxDelayError = isNaN(maxNum) || maxNum <= minNum ? `Must be > ${minDelay}s` : '';
+  const dailyLimitError = isNaN(dailyNum) || dailyNum < 1 || dailyNum > 1000 ? 'Must be 1–1000' : '';
+  const minDelayError = isNaN(minNum) || minNum < 35 ? 'Min 35 seconds' : '';
+  const maxDelayError = isNaN(maxNum) || maxNum < Math.max(35, isNaN(minNum) ? 35 : minNum) ? `Must be >= ${Math.max(35, isNaN(minNum) ? 35 : minNum)}s` : '';
   const hasErrors = Boolean(subjectError || bodyError || dailyLimitError || minDelayError || maxDelayError);
 
   useEffect(() => {
@@ -111,7 +117,14 @@ export function OutreachView() {
         const tpl = await api.createTemplate({ name: 'Default', subject_template: subject, body_html: body, is_default: true });
         setTemplateId(tpl.id);
       }
-      enqueueSnackbar('Template saved.', { variant: 'success' });
+      const updatedUser = await api.updateProfile({
+        daily_limit: dailyNum,
+        min_delay_seconds: minNum,
+        max_delay_seconds: maxNum,
+      });
+      setUser(updatedUser);
+      refreshOutreachStatus();
+      enqueueSnackbar('Template and limits saved.', { variant: 'success' });
     } catch (err) {
       enqueueSnackbar(err instanceof Error ? err.message : 'Save failed', { variant: 'error' });
     } finally {
@@ -129,6 +142,13 @@ export function OutreachView() {
         const tpl = await api.createTemplate({ name: 'Default', subject_template: subject, body_html: body, is_default: true });
         setTemplateId(tpl.id);
       }
+      const updatedUser = await api.updateProfile({
+        daily_limit: dailyNum,
+        min_delay_seconds: minNum,
+        max_delay_seconds: maxNum,
+      });
+      setUser(updatedUser);
+      refreshOutreachStatus();
       await api.sendOutreach({
         custom_subject: subject,
         custom_body_html: body,
@@ -231,7 +251,7 @@ export function OutreachView() {
                 onChange={e => setDailyLimit(e.target.value)}
                 error={Boolean(dailyLimitError)}
                 helperText={dailyLimitError || 'Max emails per day'}
-                slotProps={{ htmlInput: { min: 1, max: 500 } }}
+                slotProps={{ htmlInput: { min: 1, max: 1000 } }}
               />
               <TextField
                 label="Min delay (s)"
@@ -241,7 +261,7 @@ export function OutreachView() {
                 onChange={e => setMinDelay(e.target.value)}
                 error={Boolean(minDelayError)}
                 helperText={minDelayError || 'Min seconds between sends'}
-                slotProps={{ htmlInput: { min: 10 } }}
+                slotProps={{ htmlInput: { min: 35 } }}
               />
               <TextField
                 label="Max delay (s)"

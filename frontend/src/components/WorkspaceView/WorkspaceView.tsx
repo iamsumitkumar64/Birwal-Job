@@ -97,6 +97,7 @@ export function WorkspaceView({
 }) {
   const { enqueueSnackbar } = useSnackbar();
   const {
+    setUser,
     outreachStatus,
     crawlerRunning,
     refreshOutreachStatus: loadOutreachStatus,
@@ -131,9 +132,15 @@ export function WorkspaceView({
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [subject, setSubject] = useState(DEFAULT_SUBJECT);
   const [bodyHtml, setBodyHtml] = useState(DEFAULT_BODY);
-  const [dailyLimit, setDailyLimit] = useState(user.daily_limit || 100);
-  const [minDelay, setMinDelay] = useState(user.min_delay_seconds || 35);
-  const [maxDelay, setMaxDelay] = useState(user.max_delay_seconds || 75);
+  const [dailyLimit, setDailyLimit] = useState(user.daily_limit ?? 250);
+  const [minDelay, setMinDelay] = useState(user.min_delay_seconds ?? 35);
+  const [maxDelay, setMaxDelay] = useState(user.max_delay_seconds ?? 75);
+
+  useEffect(() => {
+    if (user.daily_limit != null) setDailyLimit(user.daily_limit);
+    if (user.min_delay_seconds != null) setMinDelay(user.min_delay_seconds);
+    if (user.max_delay_seconds != null) setMaxDelay(user.max_delay_seconds);
+  }, [user.daily_limit, user.min_delay_seconds, user.max_delay_seconds]);
   const [previewSubject, setPreviewSubject] = useState('');
   const [previewHtml, setPreviewHtml] = useState('');
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -430,11 +437,13 @@ export function WorkspaceView({
       setTemplateId(created.id);
     }
 
-    await api.updateProfile({
-      daily_limit: Math.min(150, Math.max(1, dailyLimit)),
+    const updatedUser = await api.updateProfile({
+      daily_limit: Math.min(1000, Math.max(1, dailyLimit)),
       min_delay_seconds: Math.max(35, minDelay),
       max_delay_seconds: Math.max(35, minDelay, maxDelay),
     });
+    setUser(updatedUser);
+    loadOutreachStatus();
   }
 
   async function handleSaveTemplate() {
@@ -458,7 +467,7 @@ export function WorkspaceView({
       const res = await api.sendOutreach({
         custom_subject: subject.trim(),
         custom_body_html: bodyHtml.trim(),
-        daily_limit: Math.min(150, Math.max(1, dailyLimit)),
+        daily_limit: Math.min(1000, Math.max(1, dailyLimit)),
         min_delay_seconds: Math.max(35, minDelay),
         max_delay_seconds: Math.max(35, minDelay, maxDelay),
       });
