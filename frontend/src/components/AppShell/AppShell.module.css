@@ -3,12 +3,14 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: var(--mui-palette-background-default, #f4f6f8);
+  background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.05), transparent 36%), var(--bg-canvas, #f8fafc);
 }
 
 .appBar {
-  background: #fff !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-subtle, #e2e8f0) !important;
   color: inherit !important;
 }
 
@@ -17,40 +19,61 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 20px !important;
-  min-height: 56px !important;
+  max-width: 1360px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 24px !important;
+  min-height: 60px !important;
 }
 
 .navLeft {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   overflow: hidden;
+  min-width: 0;
 }
 
 .brand {
-  font-weight: 700;
-  font-size: 1.1rem;
-  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 1.125rem;
+  letter-spacing: -0.03em;
   white-space: nowrap;
-  color: #111827;
-  margin-right: 8px;
+  color: var(--text-primary, #0f172a);
+  margin-right: 12px;
+}
+
+.brand::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981, #047857);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+  flex-shrink: 0;
 }
 
 .navRight {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
 .userEmail {
-  font-size: 0.75rem;
-  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary, #475569);
+  background: var(--bg-subtle, #f1f5f9);
+  padding: 4px 10px;
+  border-radius: 999px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 180px;
+  max-width: 210px;
 }
 
 .desktopTabs {
@@ -62,23 +85,24 @@
 .navPill {
   text-transform: none !important;
   font-weight: 500 !important;
-  font-size: 0.875rem !important;
-  color: #4b5563 !important;
+  font-size: 0.855rem !important;
+  color: var(--text-secondary, #475569) !important;
   padding: 6px 12px !important;
-  border-radius: 8px !important;
+  border-radius: 9px !important;
   white-space: nowrap !important;
-  transition: background-color 0.15s ease, color 0.15s ease !important;
+  transition: background-color 0.16s ease, color 0.16s ease !important;
 }
 
 .navPill:hover {
-  background-color: rgba(25, 118, 210, 0.06) !important;
-  color: #1976d2 !important;
+  background-color: rgba(5, 150, 105, 0.08) !important;
+  color: var(--emerald-700, #047857) !important;
 }
 
 .navPillActive {
-  background-color: rgba(25, 118, 210, 0.1) !important;
-  color: #1976d2 !important;
+  background-color: var(--emerald-50, #ecfdf5) !important;
+  color: var(--emerald-700, #047857) !important;
   font-weight: 600 !important;
+  box-shadow: inset 0 0 0 1px rgba(5, 150, 105, 0.22);
 }
 
 .routeProgress {
@@ -97,6 +121,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  width: 100%;
 }
 
 .loadingCenter {
@@ -104,13 +129,31 @@
   align-items: center;
   justify-content: center;
   min-height: 100vh;
+  background: var(--bg-canvas, #f8fafc);
 }
 
 .drawerItem {
   gap: 10px;
+  border-radius: 8px !important;
+  margin: 2px 8px !important;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1080px) {
+  .toolbar {
+    padding: 0 16px !important;
+  }
+
+  .navPill {
+    padding: 6px 9px !important;
+    font-size: 0.82rem !important;
+  }
+
+  .userEmail {
+    max-width: 140px;
+  }
+}
+
+@media (max-width: 860px) {
   .desktopTabs {
     display: none;
   }
@@ -124,12 +167,18 @@
   }
 
   .toolbar {
-    padding: 0 12px !important;
+    padding: 0 14px !important;
+    min-height: 54px !important;
   }
 }
 
 @media (max-width: 480px) {
+  .toolbar {
+    padding: 0 10px !important;
+  }
+
   .brand {
-    font-size: 0.95rem;
+    font-size: 1rem;
+    margin-right: 4px;
   }
 }

@@ -1,7 +1,8 @@
 .root {
-  max-width: 1200px;
+  max-width: 1260px;
+  width: 100%;
   margin: 0 auto;
-  padding: 24px;
+  padding: 28px 24px 48px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -16,7 +17,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: 1fr 480px;
+  grid-template-columns: minmax(0, 1fr) 460px;
   gap: 20px;
   align-items: flex-start;
 }
@@ -25,37 +26,40 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .preview {
   position: sticky;
-  top: 72px;
+  top: 76px;
+  min-width: 0;
 }
 
 .card {
-  padding: 20px 24px;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  border-radius: 12px !important;
+  padding: 22px 24px;
+  border: 1px solid var(--border-subtle, #e2e8f0) !important;
+  border-radius: 14px !important;
 }
 
 .composerActions {
   display: flex;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 14px;
   flex-wrap: wrap;
 }
 
 .configGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
 .previewFrame {
   height: 480px;
-  border-radius: 8px;
+  border-radius: 10px;
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: #ffffff;
 }
 
 .previewEmpty {
@@ -65,16 +69,20 @@
   justify-content: center;
   min-height: 300px;
   text-align: center;
-  color: #9ca3af;
+  color: var(--text-muted, #64748b);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1120px) {
   .columns {
-    grid-template-columns: 1fr 380px;
+    grid-template-columns: minmax(0, 1fr) 390px;
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
+  .root {
+    padding: 20px 16px 36px;
+  }
+
   .columns {
     grid-template-columns: 1fr;
   }
@@ -90,7 +98,7 @@
 
 @media (max-width: 640px) {
   .root {
-    padding: 12px;
+    padding: 14px 12px 28px;
   }
 
   .card {
@@ -99,5 +107,9 @@
 
   .configGrid {
     grid-template-columns: 1fr;
+  }
+
+  .composerActions > button {
+    flex: 1 1 auto;
   }
 }

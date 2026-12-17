@@ -1,7 +1,8 @@
 .root {
-  max-width: 1100px;
+  max-width: 1200px;
+  width: 100%;
   margin: 0 auto;
-  padding: 28px 24px 48px;
+  padding: 28px 24px 56px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -9,17 +10,25 @@
 
 .statsGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
 .statCard {
-  padding: 16px 20px 18px;
-  border-radius: 12px !important;
-  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  padding: 18px 20px;
+  border-radius: 14px !important;
+  border: 1px solid var(--border-subtle, #e2e8f0) !important;
+  background: var(--bg-surface, #ffffff);
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.statCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(5, 150, 105, 0.28) !important;
+  box-shadow: var(--shadow-hover) !important;
 }
 
 .statTop {
@@ -31,8 +40,8 @@
 
 .findCard {
   padding: 24px;
-  border-radius: 12px !important;
-  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--border-subtle, #e2e8f0) !important;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -42,12 +51,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 .findGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr 160px auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 150px auto;
   gap: 16px;
   align-items: flex-start;
 }
@@ -61,12 +71,13 @@
 .nextSteps {
   display: flex;
   flex-direction: column;
+  gap: 10px;
 }
 
 .stepCards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .stepCard {
@@ -74,43 +85,50 @@
   align-items: center;
   gap: 14px;
   padding: 16px 18px;
-  background: #fff;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 10px;
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 12px;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
   width: 100%;
 }
 
 .stepCard:hover {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 1px #2563eb22;
+  border-color: var(--emerald-600, #059669);
+  box-shadow: 0 6px 18px rgba(5, 150, 105, 0.1);
+  transform: translateY(-1px);
 }
 
 .stepCard > *:last-child {
   margin-left: auto;
+  color: var(--emerald-600, #059669);
 }
 
 .stepTitle {
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--text-primary, #0f172a);
 }
 
 .stepDesc {
-  font-size: 0.75rem;
-  color: #6b7280;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #475569);
   margin-top: 2px;
 }
 
 @media (max-width: 1024px) {
+  .root {
+    padding: 22px 18px 40px;
+    gap: 20px;
+  }
+
   .statsGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .findGrid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .findActions {
@@ -120,17 +138,18 @@
 
 @media (max-width: 768px) {
   .root {
-    padding: 16px 12px 32px;
+    padding: 16px 14px 32px;
     gap: 16px;
   }
 
-  .statsGrid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
+  .findCard {
+    padding: 18px 16px;
+    gap: 16px;
   }
 
   .findGrid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .stepCards {
@@ -139,11 +158,30 @@
 }
 
 @media (max-width: 480px) {
+  .root {
+    padding: 14px 12px 28px;
+  }
+
   .statsGrid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .statCard {
-    padding: 12px 14px 14px;
+    padding: 14px;
+  }
+
+  .findActions {
+    width: 100%;
+  }
+
+  .findActions > button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .statsGrid {
+    grid-template-columns: 1fr;
   }
 }

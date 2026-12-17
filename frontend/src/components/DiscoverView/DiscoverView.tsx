@@ -100,25 +100,25 @@ export function DiscoverView() {
         <StatCard
           label="Verified Contacts"
           value={loadingLeads ? '…' : (totalLeads ?? 0).toLocaleString()}
-          color="#2563eb"
-          icon={<PeopleIcon />}
+          color="#059669"
+          icon={<PeopleIcon fontSize="small" />}
         />
         <StatCard
           label="Waiting to Send"
           value={queueSize.toLocaleString()}
-          color="#7c3aed"
-          icon={<SendIcon />}
+          color="#0d9488"
+          icon={<SendIcon fontSize="small" />}
         />
         <StatCard
           label="Sent Today"
           value={dailyLimit > 0 ? `${sentToday} / ${dailyLimit}` : sentToday.toLocaleString()}
-          color="#059669"
-          icon={<SendIcon />}
+          color="#047857"
+          icon={<SendIcon fontSize="small" />}
         />
         <StatCard
           label="Email Search"
           value={crawlerRunning ? 'Searching...' : 'Ready'}
-          color={crawlerRunning ? '#d97706' : '#6b7280'}
+          color={crawlerRunning ? '#d97706' : '#475569'}
           chip={crawlerRunning ? 'Live' : undefined}
           chipColor={crawlerRunning ? 'warning' : undefined}
         />
@@ -213,20 +213,20 @@ export function DiscoverView() {
         </Typography>
         <div className={styles.stepCards}>
           <button type="button" className={styles.stepCard} onClick={() => router.push('/leads')}>
-            <PeopleIcon sx={{ color: '#2563eb', fontSize: 20 }} />
+            <PeopleIcon sx={{ color: '#059669', fontSize: 22 }} />
             <div>
               <div className={styles.stepTitle}>View Contacts</div>
               <div className={styles.stepDesc}>Browse, filter and manage your saved contacts</div>
             </div>
-            <ArrowForwardIcon sx={{ color: '#9ca3af', fontSize: 18 }} />
+            <ArrowForwardIcon sx={{ color: '#059669', fontSize: 18 }} />
           </button>
           <button type="button" className={styles.stepCard} onClick={() => router.push('/outreach')}>
-            <SendIcon sx={{ color: '#7c3aed', fontSize: 20 }} />
+            <SendIcon sx={{ color: '#0d9488', fontSize: 22 }} />
             <div>
               <div className={styles.stepTitle}>Write &amp; Send Emails</div>
               <div className={styles.stepDesc}>Write your message and start sending</div>
             </div>
-            <ArrowForwardIcon sx={{ color: '#9ca3af', fontSize: 18 }} />
+            <ArrowForwardIcon sx={{ color: '#059669', fontSize: 18 }} />
           </button>
         </div>
       </div>
@@ -247,15 +247,31 @@ function StatCard({
   return (
     <Paper className={styles.statCard} elevation={0}>
       <div className={styles.statTop}>
-        {icon && <span style={{ color, opacity: 0.7, display: 'flex' }}>{icon}</span>}
+        {icon && (
+          <span
+            style={{
+              color,
+              backgroundColor: `${color}14`,
+              padding: 7,
+              borderRadius: 10,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {icon}
+          </span>
+        )}
         {chip && (
           <Chip size="small" label={chip} color={chipColor} variant="outlined" sx={{ ml: 'auto' }} />
         )}
       </div>
-      <Typography variant="h5" sx={{ color, fontWeight: 700 }}>
+      <Typography variant="h5" sx={{ color, fontWeight: 700, letterSpacing: '-0.02em', mt: 0.5 }}>
         {value}
       </Typography>
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+        {label}
+      </Typography>
     </Paper>
   );
 }
