@@ -28,7 +28,7 @@ function isValidEmail(v: string): boolean {
 }
 
 export function SettingsView() {
-  const { user, setUser } = useAppContext();
+  const { user, setUser, refreshOutreachStatus } = useAppContext();
   const { enqueueSnackbar } = useSnackbar();
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -63,7 +63,14 @@ export function SettingsView() {
   const githubError = !isValidHttpUrl(githubUrl) ? 'Must start with http:// or https://' : '';
   const linkedinError = !isValidHttpUrl(linkedinUrl) ? 'Must start with http:// or https://' : '';
   const smtpEmailError = !isValidEmail(smtpEmail) ? 'Enter a valid email address.' : '';
-  const hasValidationError = Boolean(portfolioError || githubError || linkedinError || smtpEmailError);
+  const normalizedSmtpPassword = smtpPassword.replace(/\s+/g, '');
+  const smtpPasswordError =
+    normalizedSmtpPassword.length > 0 && normalizedSmtpPassword.length !== 16
+      ? 'Gmail App Password must be 16 characters (spaces ignored).'
+      : '';
+  const hasValidationError = Boolean(
+    portfolioError || githubError || linkedinError || smtpEmailError || smtpPasswordError
+  );
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -82,6 +89,7 @@ export function SettingsView() {
       if (smtpPassword.trim()) payload.smtp_password = smtpPassword.trim();
       const updated = await api.updateProfile(payload);
       setUser(updated);
+      refreshOutreachStatus();
       enqueueSnackbar('Settings saved securely.', { variant: 'success' });
     } catch (err) {
       enqueueSnackbar(err instanceof Error ? err.message : 'Failed to save settings', { variant: 'error' });
@@ -290,8 +298,11 @@ export function SettingsView() {
             label={user?.has_smtp_password ? 'Gmail App Password (saved & encrypted)' : 'Gmail App Password'}
             type={showSmtpPassword ? 'text' : 'password'}
             size="small"
+            autoComplete="new-password"
             value={smtpPassword}
             onChange={(e) => setSmtpPassword(e.target.value)}
+            error={Boolean(smtpPasswordError)}
+            helperText={smtpPasswordError || '16-character Google App Password'}
             placeholder={user?.has_smtp_password ? '•••••••••••• (leave blank to keep)' : '16-character App Password'}
             slotProps={{
               input: {

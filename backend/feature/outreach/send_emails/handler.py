@@ -109,6 +109,11 @@ class SendEmailsHandler:
                 raise ValueError(
                     "SMTP credentials missing. Please add your Gmail address and 16-character App Password in Settings before starting outreach."
                 )
+            smtp_host = (request.smtp_server or (active_user.smtp_host if active_user else None) or settings.MAIL_SERVER or "").lower()
+            if "gmail" in smtp_host and len(sender_password.replace(" ", "")) != 16:
+                raise ValueError(
+                    "Gmail App Password must be 16 characters. Please update your App Password in Profile & Setup before starting outreach."
+                )
 
         effective_daily_limit = (
             request.daily_limit

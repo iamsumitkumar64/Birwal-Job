@@ -129,6 +129,12 @@ class EmailClient:
             smtp.ehlo()
             smtp.starttls()
             smtp.ehlo()
-            smtp.login(self._username, self._password)
+            try:
+                smtp.login(self._username, self._password)
+            except (smtplib.SMTPAuthenticationError, smtplib.SMTPServerDisconnected) as auth_exc:
+                raise RuntimeError(
+                    "SMTP authentication failed (Gmail rejected credentials / closed connection). "
+                    "Update your 16-character App Password in Profile & Setup."
+                ) from auth_exc
             smtp.send_message(msg)
 

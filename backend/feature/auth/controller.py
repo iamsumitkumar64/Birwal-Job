@@ -148,7 +148,20 @@ async def update_profile(
         current_user.smtp_email = body.smtp_email.strip() or None
     if body.smtp_password is not None:
         raw_pwd = body.smtp_password.strip()
-        current_user.smtp_password = encrypt_secret(raw_pwd) if raw_pwd else None
+        if raw_pwd:
+            normalized_pwd = raw_pwd.replace(" ", "")
+            effective_host = (current_user.smtp_host or "smtp.gmail.com").lower()
+            if "gmail" in effective_host and len(normalized_pwd) != 16:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Gmail App Password must be 16 characters (spaces optional). Use a Google App Password, not your regular login password.",
+                )
+            current_user.smtp_password = encrypt_secret(normalized_pwd)
+            current_user.consecutive_failures = 0
+            current_user.cooldown_until = None
+            current_user.circuit_breaker_reason = None
+        else:
+            current_user.smtp_password = None
     if body.daily_limit is not None:
         current_user.daily_limit = body.daily_limit
     if body.min_delay_seconds is not None:

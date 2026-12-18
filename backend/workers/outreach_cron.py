@@ -122,10 +122,13 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                     break
                 processed_ids.add(item.id)
 
-                sender_email = (payload.get("sender_email") or (active_user.smtp_email if active_user else None) or settings.MAIL_USERNAME or "").strip()
-                sender_password = (decrypt_secret(payload.get("sender_password_enc", "")) or (
-                    decrypt_secret(active_user.smtp_password) if (active_user and active_user.smtp_password) else None
-                ) or settings.MAIL_PASSWORD or "").strip()
+                sender_email = ((active_user.smtp_email if active_user else None) or payload.get("sender_email") or settings.MAIL_USERNAME or "").strip()
+                sender_password = (
+                    (decrypt_secret(active_user.smtp_password) if (active_user and active_user.smtp_password) else None)
+                    or decrypt_secret(payload.get("sender_password_enc", ""))
+                    or settings.MAIL_PASSWORD
+                    or ""
+                ).strip()
 
                 if not settings.USE_MAILPIT and (not sender_email or not sender_password or sender_password == "your_app_password_here"):
                     cred_err = "SMTP credentials missing. Please add your Gmail address and App Password in Settings."
@@ -349,8 +352,37 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                     err_lower = err_txt.lower()
                     is_cred_error = any(
                         tok in err_lower
-                        for tok in ("credentials", "authentication", "username and password", "535", "unexpected eof")
+                        for tok in (
+                            "credentials",
+                            "authentication",
+                            "username and password",
+                            "535",
+                            "534",
+                            "530",
+                            "unexpected eof",
+                            "connection unexpectedly closed",
+                            "smtp authentication failed",
+                        )
                     )
+                    if is_cred_error:
+                        processed_ids.discard(item.id)
+                        logger.error(f"Credential/SMTP auth error for user={user_id}; pausing queue without burning lead: {err_txt}")
+                        if active_user:
+                            active_user.cooldown_until = datetime.now(timezone.utc) + timedelta(minutes=15)
+                            active_user.circuit_breaker_reason = (
+                                "SMTP authentication failed — update your 16-character Gmail App Password in Profile & Setup"
+                            )
+                            await session.commit()
+                            await publish_event(
+                                session,
+                                user_id,
+                                "outreach:circuit_breaker",
+                                {
+                                    "cooldown_until": active_user.cooldown_until.isoformat(),
+                                    "circuit_breaker_reason": active_user.circuit_breaker_reason,
+                                },
+                            )
+                        break
                     if "550" in err_txt or "5.1.1" in err_txt or "User unknown" in err_txt:
                         await SuppressionRepository.add_suppression(session, item.recipient_email, reason=err_txt, source="smtp_bounce")
                     outcome = await OutboxRepository.mark_outbox_retry_or_dead(
@@ -362,7 +394,7 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                         subject_line=subject,
                         resume_file_name=resume_display_name,
                         error_message=err_txt,
-                        force_dead=is_cred_error,
+                        force_dead=False,
                     )
                     logger.error(f"✘ Failed sending to {item.recipient_email} (status={outcome}): {exc}")
                     if outcome == "DEAD":
@@ -383,9 +415,6 @@ async def _process_user_batch(user_id: uuid.UUID | None, semaphore: asyncio.Sema
                             "is_dead": outcome == "DEAD",
                         },
                     )
-                    if is_cred_error:
-                        logger.warning(f"Credential/SMTP connection error for user={user_id}; not tripping cooldown: {err_txt}")
-                        break
                     if active_user:
                         active_user.consecutive_failures += 1
                         if active_user.consecutive_failures >= 3:
