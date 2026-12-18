@@ -9,11 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from feature.scraper.export_excel.handler import ExportExcelHandler
 from infrastructure.database.config.config import get_async_session
-from infrastructure.events.event_bus import publish_event
+from infrastructure.service.events.event_bus import publish_event
 from infrastructure.repository.models import EmailSendLog, HrContact, User
 from infrastructure.repository.suppression_repo import SuppressionRepository
-from infrastructure.security.crypto import decrypt_secret
-from infrastructure.security.deps import get_current_user
+from infrastructure.service.security.crypto import decrypt_secret
+from infrastructure.service.security.deps import get_current_user
 
 logger = logging.getLogger("sync_bounces")
 router = APIRouter()

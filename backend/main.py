@@ -12,7 +12,7 @@ from feature.scraper.scraper_router import scraper_router
 from feature.templates.controller import router as templates_router
 from infrastructure.database.config.config import settings
 from infrastructure.database.init_db import init_db_async
-from infrastructure.events.event_bus import listen_pg_events
+from infrastructure.service.events.event_bus import listen_pg_events
 
 
 @asynccontextmanager

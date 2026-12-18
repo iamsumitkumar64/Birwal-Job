@@ -1,0 +1,1 @@
+from domain.email_template.email_template import EmailTemplate

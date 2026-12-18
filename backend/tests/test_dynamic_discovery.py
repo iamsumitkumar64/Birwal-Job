@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from feature.scraper.find_leads.handler import FindLeadsHandler
-from infrastructure.crawler_client.job_board_extractor import JobBoardExtractor
-from infrastructure.crawler_client.source_discoverer import parse_duckduckgo_html
+from infrastructure.service.crawler_client.job_board_extractor import JobBoardExtractor
+from infrastructure.service.crawler_client.source_discoverer import parse_duckduckgo_html
 
 
 def test_parse_duckduckgo_html_unwraps_and_filters_noise():
@@ -14,7 +14,7 @@ def test_parse_duckduckgo_html_unwraps_and_filters_noise():
       <a class="result__a" href="https://remoteok.com/remote-node-jobs">RemoteOK</a>
     </body></html>
     """
-    with patch("infrastructure.crawler_client.source_discoverer.validate_external_url", return_value=(True, None)):
+    with patch("infrastructure.service.crawler_client.source_discoverer.validate_external_url", return_value=(True, None)):
         res = parse_duckduckgo_html(html)
     domains = [r["domain"] for r in res]
     assert "wellfound.com" in domains

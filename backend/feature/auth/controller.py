@@ -5,15 +5,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from feature.auth.dto import AuthResponse, LoginRequest, RegisterRequest, UpdateProfileRequest, UserResponse
-from infrastructure.ai import is_ai_configured
+from infrastructure.service.ai import is_ai_configured
 from infrastructure.database.config.config import get_async_session
-from infrastructure.events.event_bus import publish_event
+from infrastructure.service.events.event_bus import publish_event
 from infrastructure.repository.models import User
 from infrastructure.repository.vector_repo import VectorRepository
-from infrastructure.security.crypto import decrypt_secret, encrypt_secret
-from infrastructure.security.deps import get_current_user
-from infrastructure.security.jwt_token import create_access_token
-from infrastructure.security.password import hash_password, verify_password
+from infrastructure.service.security.crypto import decrypt_secret, encrypt_secret
+from infrastructure.service.security.deps import get_current_user
+from infrastructure.service.security.jwt_token import create_access_token
+from infrastructure.service.security.password import hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 

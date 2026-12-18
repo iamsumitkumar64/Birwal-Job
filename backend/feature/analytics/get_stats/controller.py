@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from infrastructure.database.config.config import get_async_session
 from infrastructure.repository.models import Company, EmailSendLog, HrContact, User, VisitedUrl
 from infrastructure.repository.outreach_repo import OutreachRepository
-from infrastructure.security.deps import get_current_user
+from infrastructure.service.security.deps import get_current_user
 from feature.analytics.get_stats.dto import GetStatsResponse
 
 router = APIRouter()

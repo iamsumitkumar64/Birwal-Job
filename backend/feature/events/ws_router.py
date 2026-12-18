@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
-from infrastructure.events.event_bus import ws_manager
-from infrastructure.security.jwt_token import decode_access_token
+from infrastructure.service.events.event_bus import ws_manager
+from infrastructure.service.security.jwt_token import decode_access_token
 
 ws_router = APIRouter(tags=["WebSocket Events"])
 

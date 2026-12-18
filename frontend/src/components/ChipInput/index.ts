@@ -1,1 +1,0 @@
-export { ChipInput } from './ChipInput';

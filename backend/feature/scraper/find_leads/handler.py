@@ -9,12 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from feature.scraper.export_excel.handler import ExportExcelHandler
 from feature.scraper.find_leads.dto import FindLeadsRequest, FindLeadsResponse
-from infrastructure.crawler_client.email_extractor import EmailExtractor
-from infrastructure.crawler_client.fast_http_client import FastHttpClient
-from infrastructure.crawler_client.job_board_extractor import JobBoardExtractor
-from infrastructure.crawler_client.playwright_crawler import PlaywrightCrawler
-from infrastructure.crawler_client.source_discoverer import SourceDiscoverer, parse_portal_domains
-from infrastructure.events.event_bus import publish_event
+from infrastructure.service.crawler_client.email_extractor import EmailExtractor
+from infrastructure.service.crawler_client.fast_http_client import FastHttpClient
+from infrastructure.service.crawler_client.job_board_extractor import JobBoardExtractor
+from infrastructure.service.crawler_client.playwright_crawler import PlaywrightCrawler
+from infrastructure.service.crawler_client.source_discoverer import SourceDiscoverer, parse_portal_domains
+from infrastructure.service.events.event_bus import publish_event
 from infrastructure.repository.models import User
 from infrastructure.repository.company_repo import CompanyRepository
 from infrastructure.repository.lead_repo import LeadRepository

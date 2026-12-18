@@ -3,12 +3,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from jinja2.sandbox import SandboxedEnvironment
 
-from infrastructure.ai import generate_text, is_ai_configured
+from infrastructure.service.ai import generate_text, is_ai_configured
 from infrastructure.database.config.config import get_async_session, settings
-from infrastructure.email_client.formatter import ensure_html_formatted
+from infrastructure.service.email_client.formatter import ensure_html_formatted
 from infrastructure.repository.models import EmailTemplate, User
 from infrastructure.repository.vector_repo import VectorRepository
-from infrastructure.security.deps import get_current_user
+from infrastructure.service.security.deps import get_current_user
 from feature.outreach.preview_email.dto import (
     PreviewEmailRequest,
     PreviewEmailResponse,

@@ -21,13 +21,14 @@ RUN useradd -m -u 1000 appuser && \
 
 FROM base AS development
 
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
 USER appuser
-RUN python -m venv /opt/venv
+RUN uv venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-COPY --chown=appuser:appuser requirements.txt ./
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+COPY --chown=appuser:appuser pyproject.toml ./
+RUN uv pip install --no-cache -r pyproject.toml
 
 # Install Playwright Chromium browser into shared /ms-playwright
 RUN playwright install chromium

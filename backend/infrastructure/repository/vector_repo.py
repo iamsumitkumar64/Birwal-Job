@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from infrastructure.ai import chunk_text, embed_batch, embed_text, extract_pdf_text
+from infrastructure.service.ai import chunk_text, embed_batch, embed_text, extract_pdf_text
 from infrastructure.repository.models import VectorChunk
 
 logger = logging.getLogger("vector_repo")

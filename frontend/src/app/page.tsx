@@ -1,4 +1,4 @@
-import { DiscoverView } from '@/components/DiscoverView';
+import { DiscoverView } from '@/component/discover-view';
 
 export default function HomePage() {
   return <DiscoverView />;

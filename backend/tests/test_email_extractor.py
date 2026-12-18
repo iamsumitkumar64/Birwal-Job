@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 import pytest
 
-from infrastructure.crawler_client.email_extractor import EmailExtractor
+from infrastructure.service.crawler_client.email_extractor import EmailExtractor
 
 
 def test_blocks_marketing_generic_and_system_emails():
@@ -50,7 +50,7 @@ async def test_null_mx_rejected():
     fake_record = MagicMock()
     fake_record.exchange = "."
     fake_record.preference = 0
-    with patch("infrastructure.crawler_client.email_extractor._dns_resolver.resolve", return_value=[fake_record]):
+    with patch("infrastructure.service.crawler_client.email_extractor._dns_resolver.resolve", return_value=[fake_record]):
         assert await EmailExtractor.resolve_mx_hosts("nullmx.example") == []
 
 
@@ -95,7 +95,7 @@ def test_expanded_recruiting_tokens_score_high():
 
 @pytest.mark.asyncio
 async def test_port25_blocked_cache_skips_repeat_sockets():
-    import infrastructure.crawler_client.email_extractor as ee_mod
+    import infrastructure.service.crawler_client.email_extractor as ee_mod
 
     ee_mod._port25_blocked_until = 0.0
     smtp_mock = MagicMock(side_effect=OSError("Network is unreachable"))
@@ -121,15 +121,15 @@ async def test_extract_hr_emails_with_llm_obfuscated_and_no_fabrication():
         emails: list[str] = ["hr@acme.io", "invented@fake.com", "marketing@acme.io"]
 
     html = "<html><body><p>Hiring engineers! Send CV to hr [at] acme [dot] io</p></body></html>"
-    with patch("infrastructure.ai.is_ai_configured", return_value=True), \
-         patch("infrastructure.ai.generate_structured", return_value=_FakeResp()):
+    with patch("infrastructure.service.ai.is_ai_configured", return_value=True), \
+         patch("infrastructure.service.ai.generate_structured", return_value=_FakeResp()):
         results = await EmailExtractor.extract_hr_emails_with_llm(html)
     assert results == [("hr@acme.io", 100)]
 
 
 @pytest.mark.asyncio
 async def test_smtp_probe_treats_spamhaus_policy_block_as_mx_only():
-    import infrastructure.crawler_client.email_extractor as ee_mod
+    import infrastructure.service.crawler_client.email_extractor as ee_mod
 
     ee_mod._port25_blocked_until = 0.0
     smtp_spamhaus = MagicMock()

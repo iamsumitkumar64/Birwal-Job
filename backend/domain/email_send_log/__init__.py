@@ -1,0 +1,1 @@
+from domain.email_send_log.email_send_log import EmailSendLog

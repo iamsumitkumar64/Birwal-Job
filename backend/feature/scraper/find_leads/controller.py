@@ -4,11 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from feature.scraper.find_leads.dto import FindLeadsRequest, FindLeadsResponse
 from feature.scraper.find_leads.handler import CrawlerState
 from infrastructure.database.config.config import get_async_session
-from infrastructure.events.event_bus import publish_event
+from infrastructure.service.events.event_bus import publish_event
 from infrastructure.repository.crawler_repo import CrawlerRepository
 from infrastructure.repository.lead_repo import LeadRepository
 from infrastructure.repository.models import User
-from infrastructure.security.deps import get_current_user
+from infrastructure.service.security.deps import get_current_user
 
 router = APIRouter()
 

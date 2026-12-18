@@ -9,11 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from infrastructure.database.config.config import get_async_session
-from infrastructure.events.event_bus import publish_event
+from infrastructure.service.events.event_bus import publish_event
 from infrastructure.repository.lead_repo import LeadRepository
 from infrastructure.repository.models import EmailOutbox, HrContact, SuppressedEmail, User
 from infrastructure.repository.suppression_repo import SuppressionRepository
-from infrastructure.security.deps import get_current_user
+from infrastructure.service.security.deps import get_current_user
 
 router = APIRouter()
 

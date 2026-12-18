@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from infrastructure.database.config.config import get_async_session
-from infrastructure.events.event_bus import publish_event
+from infrastructure.service.events.event_bus import publish_event
 from infrastructure.repository.models import User
-from infrastructure.security.deps import get_current_user
+from infrastructure.service.security.deps import get_current_user
 from feature.scraper.import_excel.dto import (
     ImportExcelResponse,
     SeedLeadsJsonRequest,

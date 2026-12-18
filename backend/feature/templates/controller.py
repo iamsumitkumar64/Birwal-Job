@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from infrastructure.database.config.config import get_async_session
 from infrastructure.repository.models import EmailTemplate, User
-from infrastructure.security.deps import get_current_user
+from infrastructure.service.security.deps import get_current_user
 from feature.templates.dto import (
     DEFAULT_OUTREACH_HTML,
     TemplateCreateRequest,

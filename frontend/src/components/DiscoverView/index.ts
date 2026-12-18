@@ -1,1 +1,0 @@
-export { DiscoverView } from './DiscoverView';

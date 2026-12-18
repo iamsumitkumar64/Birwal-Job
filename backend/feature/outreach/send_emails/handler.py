@@ -11,14 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from infrastructure.database.config.config import settings
-from infrastructure.crawler_client.email_extractor import EmailExtractor
-from infrastructure.email_client.formatter import ensure_html_formatted
-from infrastructure.email_client.smtp_client import EmailClient
-from infrastructure.events.event_bus import publish_event
+from infrastructure.service.crawler_client.email_extractor import EmailExtractor
+from infrastructure.service.email_client.formatter import ensure_html_formatted
+from infrastructure.service.email_client.smtp_client import EmailClient
+from infrastructure.service.events.event_bus import publish_event
 from infrastructure.repository.models import EmailTemplate, User
 from infrastructure.repository.outbox_repo import OutboxRepository
 from infrastructure.repository.outreach_repo import OutreachRepository
-from infrastructure.security.crypto import decrypt_secret, encrypt_secret
+from infrastructure.service.security.crypto import decrypt_secret, encrypt_secret
 from feature.outreach.send_emails.dto import SendEmailsRequest, SendEmailsResponse
 from feature.scraper.export_excel.handler import ExportExcelHandler
 

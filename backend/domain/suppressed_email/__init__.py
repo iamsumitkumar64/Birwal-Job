@@ -1,0 +1,1 @@
+from domain.suppressed_email.suppressed_email import SuppressedEmail

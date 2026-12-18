@@ -14,17 +14,17 @@ from sqlalchemy import select, update
 
 from feature.outreach.send_emails.handler import SendEmailsHandler
 from feature.scraper.export_excel.handler import ExportExcelHandler
-from infrastructure.crawler_client.email_extractor import EmailExtractor
+from infrastructure.service.crawler_client.email_extractor import EmailExtractor
 from infrastructure.database.config.config import AsyncSessionLocal, settings
 from infrastructure.database.init_db import init_db_async
-from infrastructure.email_client.formatter import ensure_html_formatted
-from infrastructure.email_client.smtp_client import EmailClient
-from infrastructure.events.event_bus import publish_event
+from infrastructure.service.email_client.formatter import ensure_html_formatted
+from infrastructure.service.email_client.smtp_client import EmailClient
+from infrastructure.service.events.event_bus import publish_event
 from infrastructure.repository.models import EmailTemplate, OutreachInbox, User
 from infrastructure.repository.outbox_repo import OutboxRepository
 from infrastructure.repository.outreach_repo import OutreachRepository
 from infrastructure.repository.suppression_repo import SuppressionRepository
-from infrastructure.security.crypto import decrypt_secret
+from infrastructure.service.security.crypto import decrypt_secret
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("outreach_cron")

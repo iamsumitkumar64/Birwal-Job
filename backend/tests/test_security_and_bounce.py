@@ -8,8 +8,8 @@ from jinja2.sandbox import SandboxedEnvironment
 from feature.auth.dto import UserResponse
 from feature.outreach.sync_bounces.controller import parse_bounced_recipients_from_dsn
 from feature.scraper.find_leads.handler import FindLeadsHandler
-from infrastructure.crawler_client.fast_http_client import validate_external_url
-from infrastructure.security.crypto import decrypt_secret, encrypt_secret
+from infrastructure.service.crawler_client.fast_http_client import validate_external_url
+from infrastructure.service.security.crypto import decrypt_secret, encrypt_secret
 
 
 def test_smtp_password_encryption_and_redaction():

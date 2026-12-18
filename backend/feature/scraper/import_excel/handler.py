@@ -7,7 +7,7 @@ import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from feature.scraper.import_excel.dto import ImportExcelResponse, SeedLeadItem
-from infrastructure.crawler_client.email_extractor import EmailExtractor
+from infrastructure.service.crawler_client.email_extractor import EmailExtractor
 from infrastructure.repository.company_repo import CompanyRepository
 from infrastructure.repository.lead_repo import LeadRepository
 
